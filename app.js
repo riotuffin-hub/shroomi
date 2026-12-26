@@ -1,38 +1,32 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getDatabase,
-  ref,
-  onValue
+  getDatabase, ref, onValue
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import {
-  getAuth,
-  signInAnonymously
+  getAuth, signInAnonymously
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 const $ = id => document.getElementById(id);
 const setText = (id, value) => {
-  const element = $(id);
-  if (element) element.textContent = value;
+  const el = $(id);
+  if (el) el.textContent = value;
 };
 
 let db = null;
 let auth = null;
-let cloudReady = false;
 let telemetry = [];
 let weatherChart = null;
 let telemetryChart = null;
 let aiChart = null;
 let deviceData = null;
-
 let pomoLeft = 1500;
 let pomoTimer = null;
-let alarmTimer = null;
 let alarmAt = null;
 let weatherRequestId = 0;
 
 const WEATHER_CITY_KEY = "buddyWeatherCity";
-const THEME_KEY = "buddyThemeColor";
+const THEME_STORAGE_KEY = "buddyCompleteTheme";
 
 const pages = {
   overview: [
@@ -57,7 +51,810 @@ const pages = {
   ]
 };
 
-// NAVIGATION
+/* =====================================================
+   COMPLETE THEME SYSTEM
+===================================================== */
+
+const themes = {
+  cosmic: {
+    name: "Cosmic Purple",
+    mode: "dark",
+    bg: "#080810",
+    panel: "#11111B",
+    panel2: "#171522",
+    line: "#302D43",
+    muted: "#858198",
+    fg: "#F3F0FF",
+    blue: "#568DFF",
+    purple: "#B45CFF",
+    pink: "#F05BDC",
+    cyan: "#65D9FF",
+    accent: "#B45CFF",
+    accent2: "#65D9FF",
+    visual1: "#281044",
+    visual2: "#100D20",
+    glow: "180,92,255"
+  },
+
+  ocean: {
+    name: "Ocean Blue",
+    mode: "dark",
+    bg: "#091522",
+    panel: "#101E2D",
+    panel2: "#172A3D",
+    line: "#29445B",
+    muted: "#8CA6BC",
+    fg: "#EAF6FF",
+    blue: "#399BFF",
+    purple: "#58A9FF",
+    pink: "#52C5E8",
+    cyan: "#65E5FF",
+    accent: "#399BFF",
+    accent2: "#65E5FF",
+    visual1: "#103B60",
+    visual2: "#091522",
+    glow: "57,155,255"
+  },
+
+  emerald: {
+    name: "Emerald Green",
+    mode: "dark",
+    bg: "#0C1917",
+    panel: "#11231E",
+    panel2: "#193029",
+    line: "#2B4D40",
+    muted: "#91AFA1",
+    fg: "#E9FFF3",
+    blue: "#4BB9A0",
+    purple: "#25B77A",
+    pink: "#63D6A0",
+    cyan: "#8BE9C2",
+    accent: "#25B77A",
+    accent2: "#8BE9C2",
+    visual1: "#14533B",
+    visual2: "#0C1917",
+    glow: "37,183,122"
+  },
+
+  lavender: {
+    name: "Lavender",
+    mode: "light",
+    bg: "#F3EEFF",
+    panel: "#FFFFFF",
+    panel2: "#F9F6FF",
+    line: "#DED3F1",
+    muted: "#827397",
+    fg: "#35234F",
+    blue: "#6B8FE8",
+    purple: "#8650D8",
+    pink: "#C16ACB",
+    cyan: "#60AFC9",
+    accent: "#A477E8",
+    accent2: "#C16ACB",
+    visual1: "#E3D4FF",
+    visual2: "#F5F0FF",
+    glow: "164,119,232"
+  },
+
+  sky: {
+    name: "Sky Blue",
+    mode: "light",
+    bg: "#EAF6FF",
+    panel: "#FFFFFF",
+    panel2: "#F3FAFF",
+    line: "#C8DFEF",
+    muted: "#68859D",
+    fg: "#193B58",
+    blue: "#2689D8",
+    purple: "#399DEB",
+    pink: "#65B9E9",
+    cyan: "#38BFD0",
+    accent: "#399DEB",
+    accent2: "#38BFD0",
+    visual1: "#C4E7FF",
+    visual2: "#EDF8FF",
+    glow: "57,157,235"
+  },
+
+  sunrise: {
+    name: "Sunrise",
+    mode: "light",
+    bg: "#FFF2E8",
+    panel: "#FFFFFF",
+    panel2: "#FFF8F2",
+    line: "#F0D8C4",
+    muted: "#92755F",
+    fg: "#573B26",
+    blue: "#C58A4B",
+    purple: "#E9A34D",
+    pink: "#E68B75",
+    cyan: "#D6A96D",
+    accent: "#E9A34D",
+    accent2: "#E68B75",
+    visual1: "#FFE0BB",
+    visual2: "#FFF5EA",
+    glow: "233,163,77"
+  }
+};
+
+let activeTheme = "cosmic";
+let customColor = null;
+let currentPalette = themes.cosmic;
+
+function hexToRgb(hex) {
+  const value = hex.replace("#", "");
+  return {
+    r: parseInt(value.substring(0, 2), 16),
+    g: parseInt(value.substring(2, 4), 16),
+    b: parseInt(value.substring(4, 6), 16)
+  };
+}
+
+function rgbToHex(r, g, b) {
+  return "#" + [r, g, b].map(v =>
+    Math.max(0, Math.min(255, Math.round(v)))
+      .toString(16).padStart(2, "0")
+  ).join("");
+}
+
+function rgbToHsl(r, g, b) {
+  r /= 255;
+  g /= 255;
+  b /= 255;
+
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  const l = (max + min) / 2;
+
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+
+    switch (max) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+
+    h /= 6;
+  }
+
+  return { h: h * 360, s: s * 100, l: l * 100 };
+}
+
+function hslToHex(h, s, l) {
+  h = ((h % 360) + 360) % 360;
+  s /= 100;
+  l /= 100;
+
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+  const m = l - c / 2;
+
+  let r = 0, g = 0, b = 0;
+
+  if (h < 60) [r, g, b] = [c, x, 0];
+  else if (h < 120) [r, g, b] = [x, c, 0];
+  else if (h < 180) [r, g, b] = [0, c, x];
+  else if (h < 240) [r, g, b] = [0, x, c];
+  else if (h < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+
+  return rgbToHex(
+    (r + m) * 255,
+    (g + m) * 255,
+    (b + m) * 255
+  );
+}
+
+function generateCustomPalette(hex, mode) {
+  const rgb = hexToRgb(hex);
+  const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+  const h = hsl.h;
+
+  const light = mode === "light";
+
+  const palette = {
+    name: "Custom",
+    mode,
+    bg: light ? hslToHex(h, 35, 95) : hslToHex(h, 30, 7),
+    panel: light ? "#FFFFFF" : hslToHex(h, 25, 12),
+    panel2: light ? hslToHex(h, 35, 98) : hslToHex(h, 25, 17),
+    line: light ? hslToHex(h, 25, 85) : hslToHex(h, 20, 27),
+    muted: light ? hslToHex(h, 12, 43) : hslToHex(h, 12, 62),
+    fg: light ? hslToHex(h, 30, 18) : hslToHex(h, 20, 95),
+    blue: hslToHex(h + 35, 75, light ? 48 : 65),
+    purple: hex,
+    pink: hslToHex(h + 35, 65, light ? 58 : 65),
+    cyan: hslToHex(h + 160, 65, light ? 43 : 65),
+    accent: hex,
+    accent2: hslToHex(h + 45, 70, light ? 55 : 65),
+    visual1: light ? hslToHex(h, 65, 90) : hslToHex(h, 55, 20),
+    visual2: light ? hslToHex(h, 40, 97) : hslToHex(h, 30, 9),
+    glow: `${rgb.r},${rgb.g},${rgb.b}`
+  };
+
+  return palette;
+}
+
+function installThemeStyles() {
+  if ($("buddyThemeStyles")) return;
+
+  const style = document.createElement("style");
+  style.id = "buddyThemeStyles";
+
+  style.textContent = `
+    :root {
+      --bg: #080810;
+      --panel: #11111b;
+      --panel2: #171522;
+      --line: #302d43;
+      --muted: #858198;
+      --fg: #f3f0ff;
+      --blue: #568dff;
+      --purple: #b45cff;
+      --pink: #f05bdc;
+      --cyan: #65d9ff;
+      --accent: 180,92,255;
+      --accent2: #65d9ff;
+      --visual1: #281044;
+      --visual2: #100d20;
+      --theme-shadow: 0 15px 45px rgba(0,0,0,.12);
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse at 52% 40%,
+          var(--visual1) 0,
+          var(--bg) 58%,
+          var(--bg) 100%) !important;
+      color: var(--fg) !important;
+      transition: background .35s, color .35s;
+    }
+
+    .top, .panel {
+      background: var(--panel) !important;
+      border-color: var(--line) !important;
+      color: var(--fg) !important;
+      box-shadow: var(--theme-shadow) !important;
+    }
+
+    .top {
+      background: var(--panel) !important;
+    }
+
+    .panel {
+      background: linear-gradient(
+        145deg,
+        var(--panel2),
+        var(--panel)
+      ) !important;
+    }
+
+    .tile, .card {
+      background: var(--panel2) !important;
+      border-color: var(--line) !important;
+      color: var(--fg) !important;
+    }
+
+    .nav {
+      color: var(--muted) !important;
+    }
+
+    .nav small {
+      color: var(--muted) !important;
+    }
+
+    .nav.active, .nav:hover {
+      background: rgba(var(--accent), .14) !important;
+      color: var(--fg) !important;
+      box-shadow: inset 3px 0 var(--purple) !important;
+    }
+
+    .brand span, .purple {
+      color: var(--purple) !important;
+    }
+
+    .blue, .tile b {
+      color: var(--blue) !important;
+    }
+
+    .muted, .sub, .footer, .navtitle {
+      color: var(--muted) !important;
+    }
+
+    .status, .row {
+      color: var(--muted) !important;
+    }
+
+    .row b {
+      color: var(--fg) !important;
+    }
+
+    .pill {
+      color: var(--purple) !important;
+      border-color: var(--purple) !important;
+      background: rgba(var(--accent), .08) !important;
+    }
+
+    .visual {
+      background:
+        radial-gradient(
+          ellipse at center,
+          var(--visual1) 0,
+          var(--visual2) 75%
+        ) !important;
+      border-color: var(--line) !important;
+      transition: background .35s, border-color .35s;
+    }
+
+    .coretext {
+      text-shadow: 0 0 20px var(--purple) !important;
+    }
+
+    .coretext small, .vlabel {
+      color: var(--muted) !important;
+    }
+
+    .btn, select, input, textarea {
+      background: var(--panel) !important;
+      color: var(--fg) !important;
+      border-color: var(--line) !important;
+    }
+
+    .btn:hover {
+      border-color: var(--purple) !important;
+    }
+
+    .btn.primary {
+      background: rgba(var(--accent), .18) !important;
+      border-color: var(--purple) !important;
+      color: var(--fg) !important;
+    }
+
+    .bar {
+      background: var(--line) !important;
+    }
+
+    .bar i {
+      background: linear-gradient(
+        90deg,
+        var(--blue),
+        var(--purple),
+        var(--accent2)
+      ) !important;
+    }
+
+    .notice {
+      background: var(--panel) !important;
+      color: var(--fg) !important;
+      border-color: var(--line) !important;
+    }
+
+    .dot {
+      box-shadow: 0 0 12px #54e6a5;
+    }
+
+    .forecast-item {
+      border-color: var(--line) !important;
+    }
+
+    .forecast-details small {
+      color: var(--muted) !important;
+    }
+
+    .weather-illustration {
+      filter: drop-shadow(0 0 12px rgba(var(--accent), .45)) !important;
+    }
+
+    .theme-control {
+      margin-top: 13px;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--panel);
+      color: var(--fg);
+    }
+
+    .theme-control label {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .theme-control select {
+      width: 100%;
+      padding: 10px;
+      border-radius: 9px;
+      font-size: 11px;
+    }
+
+    .theme-mode-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 13px;
+    }
+
+    .theme-mode-button {
+      padding: 10px;
+      border-radius: 9px;
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 11px;
+    }
+
+    .theme-mode-button.active {
+      color: var(--fg);
+      background: rgba(var(--accent), .16);
+      border-color: var(--purple);
+    }
+
+    .theme-preview {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .theme-preview span {
+      height: 25px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+    }
+
+    .theme-custom-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 13px;
+    }
+
+    .theme-custom-row input[type="color"] {
+      width: 45px;
+      height: 38px;
+      padding: 3px;
+      cursor: pointer;
+    }
+
+    .theme-custom-row small {
+      display: block;
+      color: var(--muted);
+      font-size: 9px;
+      margin-top: 3px;
+    }
+
+    .theme-note {
+      color: var(--muted);
+      font-size: 9px;
+      line-height: 1.6;
+      margin-top: 10px;
+    }
+
+    .light-theme .dot {
+      box-shadow: 0 0 8px #28b87b;
+    }
+
+    @media(max-width:650px) {
+      .theme-preview {
+        grid-template-columns: repeat(6, 1fr);
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+}
+
+function updateChartsTheme() {
+  const palette = currentPalette;
+
+  [weatherChart, telemetryChart, aiChart].forEach(chartInstance => {
+    if (!chartInstance) return;
+
+    const dataset = chartInstance.data.datasets[0];
+
+    if (chartInstance === weatherChart) {
+      dataset.borderColor = palette.purple;
+      dataset.backgroundColor = palette.purple + "22";
+    } else if (chartInstance === telemetryChart) {
+      dataset.borderColor = palette.blue;
+      dataset.backgroundColor = palette.blue + "22";
+    } else {
+      dataset.borderColor = palette.accent2;
+      dataset.backgroundColor = palette.accent2 + "22";
+    }
+
+    if (chartInstance.options.plugins?.legend?.labels) {
+      chartInstance.options.plugins.legend.labels.color = palette.muted;
+    }
+
+    ["x", "y"].forEach(axis => {
+      if (chartInstance.options.scales?.[axis]) {
+        chartInstance.options.scales[axis].ticks.color = palette.muted;
+        chartInstance.options.scales[axis].grid.color = palette.line;
+      }
+    });
+
+    chartInstance.update("none");
+  });
+}
+
+function applyPalette(palette) {
+  currentPalette = palette;
+
+  const root = document.documentElement;
+
+  const variables = {
+    "--bg": palette.bg,
+    "--panel": palette.panel,
+    "--panel2": palette.panel2,
+    "--line": palette.line,
+    "--muted": palette.muted,
+    "--fg": palette.fg,
+    "--blue": palette.blue,
+    "--purple": palette.purple,
+    "--pink": palette.pink,
+    "--cyan": palette.cyan,
+    "--accent": palette.glow,
+    "--accent2": palette.accent2,
+    "--visual1": palette.visual1,
+    "--visual2": palette.visual2
+  };
+
+  Object.entries(variables).forEach(([key, value]) => {
+    root.style.setProperty(key, value);
+  });
+
+  document.body.classList.toggle("light-theme", palette.mode === "light");
+
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.content = palette.bg;
+
+  updateChartsTheme();
+}
+
+function getCurrentMode() {
+  return currentPalette.mode || "dark";
+}
+
+function getThemeKey() {
+  return activeTheme === "custom" ? "custom" : activeTheme;
+}
+
+function saveTheme() {
+  localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({
+    theme: activeTheme,
+    mode: getCurrentMode(),
+    customColor
+  }));
+}
+
+function selectTheme(name) {
+  if (name === "custom") {
+    const mode = getCurrentMode();
+    const color = customColor || currentPalette.accent;
+    currentPalette = generateCustomPalette(color, mode);
+    activeTheme = "custom";
+  } else if (themes[name]) {
+    activeTheme = name;
+    currentPalette = themes[name];
+  }
+
+  applyPalette(currentPalette);
+  saveTheme();
+  updateThemeControls();
+}
+
+function setThemeMode(mode) {
+  if (mode !== "dark" && mode !== "light") return;
+
+  if (activeTheme === "custom") {
+    currentPalette = generateCustomPalette(
+      customColor || currentPalette.accent,
+      mode
+    );
+    applyPalette(currentPalette);
+    saveTheme();
+    updateThemeControls();
+    return;
+  }
+
+  const available = Object.entries(themes)
+    .filter(([, theme]) => theme.mode === mode);
+
+  if (available.length) {
+    selectTheme(available[0][0]);
+  }
+}
+
+function updateThemeControls() {
+  const mode = getCurrentMode();
+
+  const modeButtons = document.querySelectorAll(".theme-mode-button");
+  modeButtons.forEach(button => {
+    button.classList.toggle("active", button.dataset.mode === mode);
+  });
+
+  const select = $("themeSelect");
+  if (select) {
+    select.value = getThemeKey();
+  }
+
+  const colorInput = $("customThemeColor");
+  if (colorInput) {
+    colorInput.value = customColor || currentPalette.accent;
+  }
+
+  const preview = $("themePreview");
+  if (preview) {
+    preview.innerHTML = [
+      currentPalette.bg,
+      currentPalette.panel,
+      currentPalette.panel2,
+      currentPalette.purple,
+      currentPalette.blue,
+      currentPalette.accent2
+    ].map(color => `<span style="background:${color}"></span>`).join("");
+  }
+
+  setText(
+    "themeDescription",
+    `${currentPalette.name} · ${mode.toUpperCase()} MODE`
+  );
+}
+
+function installThemeControls() {
+  const settingsSection = $("settings");
+  if (!settingsSection) return;
+
+  const appearanceCard = settingsSection.querySelector(".sectiongrid > .card");
+  if (!appearanceCard) return;
+
+  // Hide the old accent-only controls.
+  const oldSwatches = appearanceCard.querySelector(".accentrow");
+  const oldPicker = appearanceCard.querySelector(".theme-picker");
+  const oldDescription = appearanceCard.querySelector("p");
+
+  if (oldSwatches) oldSwatches.style.display = "none";
+  if (oldPicker) oldPicker.style.display = "none";
+
+  if (oldDescription) {
+    oldDescription.textContent =
+      "Choose a complete color scheme for your BUDDY dashboard.";
+  }
+
+  if ($("buddyThemeControls")) return;
+
+  const controls = document.createElement("div");
+  controls.id = "buddyThemeControls";
+
+  controls.innerHTML = `
+    <div class="theme-control">
+      <label>APPEARANCE MODE</label>
+
+      <div class="theme-mode-buttons">
+        <button class="theme-mode-button" data-mode="dark">
+          ☾ Dark
+        </button>
+        <button class="theme-mode-button" data-mode="light">
+          ☀ Light
+        </button>
+      </div>
+
+      <label>COLOR PALETTE</label>
+      <select id="themeSelect">
+        <optgroup label="Dark Themes">
+          <option value="cosmic">Cosmic Purple</option>
+          <option value="ocean">Ocean Blue</option>
+          <option value="emerald">Emerald Green</option>
+        </optgroup>
+        <optgroup label="Light Themes">
+          <option value="lavender">Lavender</option>
+          <option value="sky">Sky Blue</option>
+          <option value="sunrise">Sunrise</option>
+        </optgroup>
+        <option value="custom">Custom Color</option>
+      </select>
+
+      <div class="theme-preview" id="themePreview"></div>
+
+      <div class="theme-custom-row">
+        <input type="color" id="customThemeColor" value="#b45cff">
+        <div>
+          <strong style="font-size:11px">Custom palette</strong>
+          <small>Automatically generates complementary colors.</small>
+        </div>
+      </div>
+
+      <div class="theme-note" id="themeDescription">
+        Cosmic Purple · DARK MODE
+      </div>
+    </div>
+  `;
+
+  appearanceCard.appendChild(controls);
+
+  document.querySelectorAll(".theme-mode-button").forEach(button => {
+    button.onclick = () => setThemeMode(button.dataset.mode);
+  });
+
+  if ($("themeSelect")) {
+    $("themeSelect").onchange = event => {
+      selectTheme(event.target.value);
+    };
+  }
+
+  if ($("customThemeColor")) {
+    $("customThemeColor").oninput = event => {
+      customColor = event.target.value;
+      activeTheme = "custom";
+
+      currentPalette = generateCustomPalette(
+        customColor,
+        getCurrentMode()
+      );
+
+      applyPalette(currentPalette);
+      saveTheme();
+      updateThemeControls();
+
+      if ($("themeSelect")) $("themeSelect").value = "custom";
+    };
+  }
+
+  updateThemeControls();
+}
+
+function restoreTheme() {
+  installThemeStyles();
+
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(THEME_STORAGE_KEY) || "null"
+    );
+
+    if (saved && saved.theme) {
+      customColor = saved.customColor || null;
+
+      if (saved.theme === "custom") {
+        activeTheme = "custom";
+        currentPalette = generateCustomPalette(
+          customColor || "#B45CFF",
+          saved.mode || "dark"
+        );
+      } else if (themes[saved.theme]) {
+        activeTheme = saved.theme;
+        currentPalette = themes[saved.theme];
+      }
+    } else {
+      // Migrate the previous custom accent setting.
+      const oldTheme = localStorage.getItem("buddyThemeColor");
+
+      if (oldTheme && /^#[0-9a-f]{6}$/i.test(oldTheme)) {
+        customColor = oldTheme;
+        activeTheme = "custom";
+        currentPalette = generateCustomPalette(oldTheme, "dark");
+      }
+    }
+  } catch (error) {
+    console.warn("Could not restore BUDDY theme:", error);
+  }
+
+  applyPalette(currentPalette);
+  installThemeControls();
+}
+
+restoreTheme();
+
+/* =====================================================
+   NAVIGATION
+===================================================== */
+
 document.querySelectorAll(".nav").forEach(button => {
   button.onclick = () => {
     document.querySelectorAll(".nav").forEach(x =>
@@ -78,7 +875,10 @@ document.querySelectorAll(".nav").forEach(button => {
   };
 });
 
-// DEVICE INFORMATION
+/* =====================================================
+   DEVICE INFORMATION
+===================================================== */
+
 function uptime(seconds) {
   return `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m ${seconds % 60}s`;
 }
@@ -115,6 +915,7 @@ async function refreshDevice() {
     );
 
     const signal = $("signalbar");
+
     if (signal) {
       signal.style.width = deviceData.staConnected
         ? Math.max(5, Math.min(100, (deviceData.rssi + 100) * 2)) + "%"
@@ -155,7 +956,10 @@ async function refreshDevice() {
   }
 }
 
-// TELEMETRY
+/* =====================================================
+   TELEMETRY
+===================================================== */
+
 function addTelemetry(heap, rssi) {
   const time = new Date().toLocaleTimeString();
 
@@ -170,7 +974,10 @@ function addTelemetry(heap, rssi) {
   }
 }
 
-// CHARTS
+/* =====================================================
+   CHARTS
+===================================================== */
+
 function chart(id, label, color) {
   const canvas = $(id);
   if (!canvas || !window.Chart) return null;
@@ -186,7 +993,8 @@ function chart(id, label, color) {
         backgroundColor: color + "22",
         fill: true,
         tension: 0.35,
-        pointRadius: 1
+        pointRadius: 2,
+        pointHoverRadius: 5
       }]
     },
     options: {
@@ -194,17 +1002,20 @@ function chart(id, label, color) {
       maintainAspectRatio: false,
       plugins: {
         legend: {
-          labels: { color: "#aaa" }
+          labels: { color: currentPalette.muted }
         }
       },
       scales: {
         x: {
-          ticks: { color: "#777", maxTicksLimit: 7 },
-          grid: { color: "#292638" }
+          ticks: {
+            color: currentPalette.muted,
+            maxTicksLimit: 7
+          },
+          grid: { color: currentPalette.line }
         },
         y: {
-          ticks: { color: "#aaa" },
-          grid: { color: "#292638" }
+          ticks: { color: currentPalette.muted },
+          grid: { color: currentPalette.line }
         }
       }
     }
@@ -212,12 +1023,17 @@ function chart(id, label, color) {
 }
 
 if (window.Chart) {
-  weatherChart = chart("weatherChart", "Temperature °C", "#b45cff");
-  telemetryChart = chart("telemetryChart", "Free heap KB", "#568dff");
-  aiChart = chart("aiChart", "Simulated activity", "#d65bff");
+  weatherChart = chart("weatherChart", "Temperature °C", currentPalette.purple);
+  telemetryChart = chart("telemetryChart", "Free heap KB", currentPalette.blue);
+  aiChart = chart("aiChart", "Simulated activity", currentPalette.accent2);
 }
 
-// WEATHER SYMBOLS
+updateChartsTheme();
+
+/* =====================================================
+   WEATHER SYMBOLS
+===================================================== */
+
 function getWeatherIcon(condition = "") {
   const text = condition.toLowerCase();
 
@@ -234,7 +1050,10 @@ function getWeatherIcon(condition = "") {
   return "🌈";
 }
 
-// LOCATION SEARCH
+/* =====================================================
+   WEATHER LOCATION SEARCH
+===================================================== */
+
 async function geocode(query) {
   const url =
     "https://geocoding-api.open-meteo.com/v1/search?name=" +
@@ -251,7 +1070,10 @@ async function geocode(query) {
   return data.results[0];
 }
 
-// GOOGLE WEATHER
+/* =====================================================
+   GOOGLE WEATHER
+===================================================== */
+
 async function loadWeather(
   query = "Daet, Camarines Norte, Philippines",
   showLocation = false
@@ -306,7 +1128,6 @@ async function loadWeather(
 
     const symbol = getWeatherIcon(condition);
 
-    // MAIN WEATHER PAGE
     setText("wtemp", temperature.toFixed(1) + "°");
     setText("wdesc", condition + " · " + locationName);
     setText("whum", humidity !== undefined ? humidity + "%" : "--");
@@ -315,7 +1136,6 @@ async function loadWeather(
 
     setText("weatherStatus", "Google Weather · " + locationName);
 
-    // DASHBOARD WEATHER CARD
     setText("sideTemp", temperature.toFixed(1) + "°");
     setText("sideWeather", condition);
     setText("sideHum", humidity !== undefined ? humidity + "%" : "--");
@@ -325,7 +1145,6 @@ async function loadWeather(
       setText("weatherLocationLabel", "WEATHER / " + place.name.toUpperCase());
     }
 
-    // HOURLY FORECAST
     if (weatherChart) {
       weatherChart.data.labels = hours.map(hour => {
         const date = hour.displayDateTime;
@@ -345,7 +1164,6 @@ async function loadWeather(
       weatherChart.update();
     }
 
-    // DAILY FORECAST WITH WEATHER SYMBOLS
     const dailyElement = $("daily");
 
     if (dailyElement) {
@@ -401,7 +1219,6 @@ async function loadWeather(
   }
 }
 
-// CITY SEARCH AND SAVING
 const searchWeatherButton = $("searchWeather");
 
 if (searchWeatherButton) {
@@ -414,7 +1231,6 @@ if (searchWeatherButton) {
   };
 }
 
-// RESTORE SAVED CITY
 const savedWeatherCity = localStorage.getItem(WEATHER_CITY_KEY);
 
 if ($("city")) {
@@ -427,7 +1243,10 @@ if ($("city")) {
   }
 }
 
-// CLOCKS
+/* =====================================================
+   CLOCKS
+===================================================== */
+
 function clocks() {
   const now = new Date();
 
@@ -485,7 +1304,10 @@ clocks();
 
 if ($("tz")) $("tz").onchange = clocks;
 
-// POMODORO
+/* =====================================================
+   POMODORO
+===================================================== */
+
 function renderPomo() {
   setText(
     "pomo",
@@ -541,7 +1363,10 @@ if ($("pomoReset")) {
   };
 }
 
-// ALARM
+/* =====================================================
+   ALARM
+===================================================== */
+
 if ($("setAlarm")) {
   $("setAlarm").onclick = () => {
     const value = $("alarmTime")?.value;
@@ -569,95 +1394,40 @@ if ($("clearAlarm")) {
   };
 }
 
-// CUSTOM THEME COLORS
-function applyTheme(hex) {
-  if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+/* =====================================================
+   THEME-RESPONSIVE NEURAL VISUALIZATION
+===================================================== */
 
-  const clean = hex.substring(1);
-
-  const red = parseInt(clean.substring(0, 2), 16);
-  const green = parseInt(clean.substring(2, 4), 16);
-  const blue = parseInt(clean.substring(4, 6), 16);
-
-  document.documentElement.style.setProperty(
-    "--accent",
-    `${red},${green},${blue}`
-  );
-
-  document.documentElement.style.setProperty(
-    "--purple",
-    hex
-  );
-
-  localStorage.setItem(THEME_KEY, hex);
-
-  if ($("themeColor")) {
-    $("themeColor").value = hex;
-  }
-}
-
-// PRESET COLOR BUTTONS
-document.querySelectorAll(".swatch").forEach(button => {
-  button.onclick = () => {
-    const values = button.dataset.accent.split(",").map(Number);
-
-    const hex = "#" + values.map(value =>
-      Math.max(0, Math.min(255, value))
-        .toString(16)
-        .padStart(2, "0")
-    ).join("");
-
-    applyTheme(hex);
-  };
-});
-
-// CUSTOM COLOR PICKER
-if ($("themeColor")) {
-  $("themeColor").addEventListener("input", event => {
-    applyTheme(event.target.value);
-  });
-}
-
-// RESTORE PREVIOUS THEME
-const savedTheme = localStorage.getItem(THEME_KEY);
-
-if (savedTheme) {
-  applyTheme(savedTheme);
-} else {
-  // Keep compatibility with your old saved theme setting.
-  const oldAccent = localStorage.getItem("buddyAccent");
-
-  if (oldAccent) {
-    const hex = "#" + oldAccent.split(",").map(value =>
-      Number(value).toString(16).padStart(2, "0")
-    ).join("");
-
-    applyTheme(hex);
-  } else {
-    applyTheme("#b45cff");
-  }
-}
-
-// NEURAL ANIMATION
 function neural() {
   const canvas = $("neural");
   if (!canvas) return;
 
   const context = canvas.getContext("2d");
 
-  let width;
-  let height;
+  let width = 0;
+  let height = 0;
   let time = 0;
+  let animationFrame = null;
+
+  const particleCount = 42;
+
+  const particles = Array.from({ length: particleCount }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    speed: 0.0004 + Math.random() * 0.001,
+    phase: Math.random() * Math.PI * 2,
+    size: 1 + Math.random() * 2
+  }));
 
   function size() {
     const rect = canvas.getBoundingClientRect();
-    const ratio = Math.min(devicePixelRatio || 1, 2);
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
 
     width = rect.width;
     height = rect.height;
 
-    canvas.width = width * ratio;
-    canvas.height = height * ratio;
+    canvas.width = Math.max(1, width * ratio);
+    canvas.height = Math.max(1, height * ratio);
 
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
@@ -665,11 +1435,18 @@ function neural() {
   window.addEventListener("resize", size);
   size();
 
-  function frame() {
-    context.clearRect(0, 0, width, height);
-    time += 0.009;
+  function draw() {
+    const palette = currentPalette;
 
-    for (let k = 0; k < 38; k++) {
+    context.clearRect(0, 0, width, height);
+    time += 0.008;
+
+    const accent = hexToRgb(palette.accent);
+    const secondary = hexToRgb(palette.accent2);
+    const primary = hexToRgb(palette.purple);
+
+    // Animated flowing neural rings.
+    for (let k = 0; k < 35; k++) {
       const phase = k * 0.17 + time * (k % 2 ? 1 : -0.7);
       const base = 45 + k * 2.6;
 
@@ -696,25 +1473,104 @@ function neural() {
         else context.moveTo(x, y);
       }
 
+      const mix = k % 3 === 0 ? secondary : primary;
+
       context.strokeStyle =
-        `hsla(${270 + k % 12 * 2},100%,70%,.18)`;
+        `rgba(${mix.r},${mix.g},${mix.b},${palette.mode === "light" ? 0.28 : 0.19})`;
 
       context.lineWidth = k % 7 === 0 ? 1.6 : 0.8;
       context.shadowBlur = 12;
-      context.shadowColor = "#b54cff";
+      context.shadowColor = palette.accent;
       context.stroke();
     }
 
+    // Move and draw particles.
+    particles.forEach(particle => {
+      particle.x += Math.cos(particle.phase + time) * particle.speed;
+      particle.y += Math.sin(particle.phase + time) * particle.speed;
+
+      if (particle.x < 0) particle.x = 1;
+      if (particle.x > 1) particle.x = 0;
+      if (particle.y < 0) particle.y = 1;
+      if (particle.y > 1) particle.y = 0;
+
+      const x = particle.x * width;
+      const y = particle.y * height;
+
+      const color = particle.size > 2 ? secondary : accent;
+
+      context.beginPath();
+      context.arc(x, y, particle.size, 0, Math.PI * 2);
+
+      context.fillStyle =
+        `rgba(${color.r},${color.g},${color.b},.85)`;
+
+      context.shadowBlur = 10;
+      context.shadowColor = palette.accent;
+      context.fill();
+    });
+
+    // Connect nearby particles.
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const a = particles[i];
+        const b = particles[j];
+
+        const dx = (a.x - b.x) * width;
+        const dy = (a.y - b.y) * height;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        if (distance < 95) {
+          const opacity = (1 - distance / 95) *
+            (palette.mode === "light" ? 0.32 : 0.24);
+
+          context.beginPath();
+          context.moveTo(a.x * width, a.y * height);
+          context.lineTo(b.x * width, b.y * height);
+
+          context.strokeStyle =
+            `rgba(${accent.r},${accent.g},${accent.b},${opacity})`;
+
+          context.lineWidth = 0.7;
+          context.stroke();
+        }
+      }
+    }
+
+    // Central glowing core.
+    const gradient = context.createRadialGradient(
+      width * 0.5, height * 0.5, 2,
+      width * 0.5, height * 0.5, 80
+    );
+
+    gradient.addColorStop(
+      0,
+      `rgba(${accent.r},${accent.g},${accent.b},.22)`
+    );
+
+    gradient.addColorStop(
+      1,
+      `rgba(${accent.r},${accent.g},${accent.b},0)`
+    );
+
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, width, height);
+
     context.shadowBlur = 0;
-    requestAnimationFrame(frame);
+
+    animationFrame = requestAnimationFrame(draw);
   }
 
-  frame();
+  if (animationFrame) cancelAnimationFrame(animationFrame);
+  draw();
 }
 
 neural();
 
-// SIMULATED AI GRAPH
+/* =====================================================
+   SIMULATED AI GRAPH
+===================================================== */
+
 function fakeAI() {
   if (!aiChart) return;
 
@@ -736,7 +1592,10 @@ function fakeAI() {
 
 setInterval(fakeAI, 1800);
 
-// FIREBASE CONNECTION
+/* =====================================================
+   FIREBASE CONNECTION
+===================================================== */
+
 async function connectFirebase() {
   const config = {
     apiKey: $("fbKey")?.value.trim(),
@@ -757,7 +1616,6 @@ async function connectFirebase() {
     await signInAnonymously(auth);
 
     db = getDatabase(app);
-    cloudReady = true;
 
     setText(
       "cloudState",
@@ -785,14 +1643,16 @@ async function connectFirebase() {
         setText("rssi", data.rssi + " dBm");
         setText("rssiBig", data.rssi + " dBm");
       }
+
+      setText("device", "CLOUD ONLINE");
     });
 
   } catch (error) {
+    console.error("Firebase connection error:", error);
     setText("cloudState", "Firebase connection failed: " + error.message);
   }
 }
 
-// SAVE FIREBASE SETTINGS
 if ($("saveFirebase")) {
   $("saveFirebase").onclick = () => {
     const config = {
@@ -811,7 +1671,6 @@ if ($("saveFirebase")) {
   };
 }
 
-// RESTORE FIREBASE SETTINGS
 const savedFirebase = JSON.parse(
   localStorage.getItem("buddyFirebaseConfig") || "null"
 );
@@ -824,7 +1683,10 @@ if (savedFirebase) {
   connectFirebase();
 }
 
-// DEVICE BUTTONS
+/* =====================================================
+   DEVICE BUTTONS
+===================================================== */
+
 if ($("refreshDevice")) {
   $("refreshDevice").onclick = refreshDevice;
 }
@@ -849,7 +1711,10 @@ if ($("exportCsv")) {
   };
 }
 
-// INITIALIZATION
+/* =====================================================
+   INITIALIZATION
+===================================================== */
+
 refreshDevice();
 renderPomo();
 

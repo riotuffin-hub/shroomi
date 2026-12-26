@@ -11,6 +11,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 const $ = id => document.getElementById(id);
+const setText = (id, value) => {
+  const element = $(id);
+  if (element) element.textContent = value;
+};
 
 let db = null;
 let auth = null;
@@ -25,10 +29,10 @@ let pomoLeft = 1500;
 let pomoTimer = null;
 let alarmTimer = null;
 let alarmAt = null;
-
 let weatherRequestId = 0;
 
 const WEATHER_CITY_KEY = "buddyWeatherCity";
+const THEME_KEY = "buddyThemeColor";
 
 const pages = {
   overview: [
@@ -66,10 +70,11 @@ document.querySelectorAll(".nav").forEach(button => {
 
     button.classList.add("active");
 
-    $(button.dataset.page).classList.add("active");
+    const page = button.dataset.page;
+    if ($(page)) $(page).classList.add("active");
 
-    $("pageTitle").textContent = pages[button.dataset.page][0];
-    $("pageSub").textContent = pages[button.dataset.page][1];
+    setText("pageTitle", pages[page]?.[0] || "BUDDY");
+    setText("pageSub", pages[page]?.[1] || "");
   };
 });
 
@@ -88,63 +93,65 @@ async function refreshDevice() {
 
     deviceData = await response.json();
 
-    $("device").textContent = "ONLINE";
+    setText("device", "ONLINE");
 
-    $("ip").textContent =
-      `AP ${deviceData.apIP} · LAN ${deviceData.staIP || "not connected"}`;
-
-    $("heap").textContent =
-      (deviceData.freeHeap / 1024).toFixed(0) + " KB";
-
-    $("heapBig").textContent =
-      (deviceData.freeHeap / 1024).toFixed(0) + " KB";
-
-    $("uptime").textContent = uptime(deviceData.uptime);
-
-    $("rssi").textContent =
-      deviceData.staConnected
-        ? deviceData.rssi + " dBm"
-        : "AP MODE";
-
-    $("rssiBig").textContent =
-      deviceData.staConnected
-        ? deviceData.rssi + " dBm"
-        : "AP mode";
-
-    $("signalbar").style.width =
-      deviceData.staConnected
-        ? Math.max(5, Math.min(100, (deviceData.rssi + 100) * 2)) + "%"
-        : "30%";
-
-    $("network").textContent =
-      deviceData.staConnected ? "CONNECTED" : "LOCAL AP";
-
-    $("networkNote").textContent =
-      deviceData.staConnected
-        ? "Router connection active"
-        : "Connect ESP32 to internet Wi-Fi";
-
-    $("deviceInfo").textContent =
-      `ESP32 online · free heap ${deviceData.freeHeap} bytes · uptime ${uptime(deviceData.uptime)} · AP ${deviceData.apIP} · LAN ${deviceData.staIP || "—"}`;
-
-    addTelemetry(
-      deviceData.freeHeap / 1024,
-      deviceData.rssi || 0
+    setText(
+      "ip",
+      `AP ${deviceData.apIP} · LAN ${deviceData.staIP || "not connected"}`
     );
 
+    setText("heap", (deviceData.freeHeap / 1024).toFixed(0) + " KB");
+    setText("heapBig", (deviceData.freeHeap / 1024).toFixed(0) + " KB");
+    setText("uptime", uptime(deviceData.uptime));
+
+    setText(
+      "rssi",
+      deviceData.staConnected ? deviceData.rssi + " dBm" : "AP MODE"
+    );
+
+    setText(
+      "rssiBig",
+      deviceData.staConnected ? deviceData.rssi + " dBm" : "AP mode"
+    );
+
+    const signal = $("signalbar");
+    if (signal) {
+      signal.style.width = deviceData.staConnected
+        ? Math.max(5, Math.min(100, (deviceData.rssi + 100) * 2)) + "%"
+        : "30%";
+    }
+
+    setText("network", deviceData.staConnected ? "CONNECTED" : "LOCAL AP");
+
+    setText(
+      "networkNote",
+      deviceData.staConnected
+        ? "Router connection active"
+        : "Connect ESP32 to internet Wi-Fi"
+    );
+
+    setText(
+      "deviceInfo",
+      `ESP32 online · free heap ${deviceData.freeHeap} bytes · uptime ${uptime(deviceData.uptime)} · AP ${deviceData.apIP} · LAN ${deviceData.staIP || "—"}`
+    );
+
+    addTelemetry(deviceData.freeHeap / 1024, deviceData.rssi || 0);
+
   } catch (error) {
-    $("device").textContent = "CLOUD / WEB";
+    setText("device", "CLOUD / WEB");
 
-    $("ip").textContent =
-      "Local ESP32 endpoint not detected. Online website can still show cloud data.";
+    setText(
+      "ip",
+      "Local ESP32 endpoint not detected. Online website can still show cloud data."
+    );
 
-    $("deviceInfo").textContent =
-      "No local ESP32 endpoint. For remote device telemetry, configure Firebase in both website and firmware.";
+    setText(
+      "deviceInfo",
+      "No local ESP32 endpoint. For remote device telemetry, configure Firebase in both website and firmware."
+    );
 
-    $("network").textContent =
-      navigator.onLine ? "INTERNET" : "OFFLINE";
-
-    $("networkNote").textContent = "Browser connectivity";
+    setText("network", navigator.onLine ? "INTERNET" : "OFFLINE");
+    setText("networkNote", "Browser connectivity");
   }
 }
 
@@ -152,31 +159,24 @@ async function refreshDevice() {
 function addTelemetry(heap, rssi) {
   const time = new Date().toLocaleTimeString();
 
-  telemetry.push({
-    t: time,
-    heap,
-    rssi
-  });
+  telemetry.push({ t: time, heap, rssi });
 
-  if (telemetry.length > 40) {
-    telemetry.shift();
-  }
+  if (telemetry.length > 40) telemetry.shift();
 
   if (telemetryChart) {
     telemetryChart.data.labels = telemetry.map(x => x.t);
-
-    telemetryChart.data.datasets[0].data =
-      telemetry.map(x => x.heap);
-
+    telemetryChart.data.datasets[0].data = telemetry.map(x => x.heap);
     telemetryChart.update("none");
   }
 }
 
 // CHARTS
 function chart(id, label, color) {
-  return new Chart($(id), {
-    type: "line",
+  const canvas = $(id);
+  if (!canvas || !window.Chart) return null;
 
+  return new Chart(canvas, {
+    type: "line",
     data: {
       labels: [],
       datasets: [{
@@ -189,37 +189,22 @@ function chart(id, label, color) {
         pointRadius: 1
       }]
     },
-
     options: {
       responsive: true,
       maintainAspectRatio: false,
-
       plugins: {
         legend: {
-          labels: {
-            color: "#aaa"
-          }
+          labels: { color: "#aaa" }
         }
       },
-
       scales: {
         x: {
-          ticks: {
-            color: "#777",
-            maxTicksLimit: 7
-          },
-          grid: {
-            color: "#292638"
-          }
+          ticks: { color: "#777", maxTicksLimit: 7 },
+          grid: { color: "#292638" }
         },
-
         y: {
-          ticks: {
-            color: "#aaa"
-          },
-          grid: {
-            color: "#292638"
-          }
+          ticks: { color: "#aaa" },
+          grid: { color: "#292638" }
         }
       }
     }
@@ -227,23 +212,26 @@ function chart(id, label, color) {
 }
 
 if (window.Chart) {
-  weatherChart = chart(
-    "weatherChart",
-    "Temperature °C",
-    "#b45cff"
-  );
+  weatherChart = chart("weatherChart", "Temperature °C", "#b45cff");
+  telemetryChart = chart("telemetryChart", "Free heap KB", "#568dff");
+  aiChart = chart("aiChart", "Simulated activity", "#d65bff");
+}
 
-  telemetryChart = chart(
-    "telemetryChart",
-    "Free heap KB",
-    "#568dff"
-  );
+// WEATHER SYMBOLS
+function getWeatherIcon(condition = "") {
+  const text = condition.toLowerCase();
 
-  aiChart = chart(
-    "aiChart",
-    "Simulated activity",
-    "#d65bff"
-  );
+  if (text.includes("thunder") || text.includes("lightning")) return "⛈️";
+  if (text.includes("snow") || text.includes("sleet")) return "🌨️";
+  if (text.includes("heavy rain") || text.includes("heavy shower")) return "🌧️";
+  if (text.includes("rain") || text.includes("shower") || text.includes("drizzle")) return "🌦️";
+  if (text.includes("fog") || text.includes("mist")) return "🌫️";
+  if (text.includes("partly cloudy")) return "🌤️";
+  if (text.includes("mostly cloudy")) return "🌥️";
+  if (text.includes("cloud")) return "☁️";
+  if (text.includes("clear") || text.includes("sunny")) return "☀️";
+
+  return "🌈";
 }
 
 // LOCATION SEARCH
@@ -256,7 +244,7 @@ async function geocode(query) {
   const response = await fetch(url);
   const data = await response.json();
 
-  if (!data.results?.length) {
+  if (!response.ok || !data.results?.length) {
     throw Error("Location not found");
   }
 
@@ -271,22 +259,18 @@ async function loadWeather(
   const requestId = ++weatherRequestId;
 
   try {
-    $("weatherStatus").textContent = "Finding location…";
+    setText("weatherStatus", "Finding location…");
 
     const place = await geocode(query);
-
     if (requestId !== weatherRequestId) return;
 
-    const workerURL =
-      "https://buddy-weather.efajeonkielp.workers.dev/";
-
+    const workerURL = "https://buddy-weather.efajeonkielp.workers.dev/";
     const url = new URL(workerURL);
 
     url.searchParams.set("lat", place.latitude);
     url.searchParams.set("lon", place.longitude);
 
-    $("weatherStatus").textContent =
-      "Connecting to Google Weather…";
+    setText("weatherStatus", "Connecting to Google Weather…");
 
     const response = await fetch(url);
     const data = await response.json();
@@ -294,31 +278,20 @@ async function loadWeather(
     if (requestId !== weatherRequestId) return;
 
     if (!response.ok) {
-      throw Error(
-        data.error || "Google Weather connection failed."
-      );
+      throw Error(data.error || "Google Weather connection failed.");
     }
 
     const current = data.current;
-
-    const hours =
-      data.hourly?.forecastHours || [];
-
-    const days =
-      data.daily?.forecastDays || [];
+    const hours = data.hourly?.forecastHours || [];
+    const days = data.daily?.forecastDays || [];
 
     if (!current) {
       throw Error("Google Weather returned incomplete data.");
     }
 
-    const temperature =
-      current.temperature?.degrees;
-
-    const humidity =
-      current.relativeHumidity;
-
-    const wind =
-      current.wind?.speed?.value;
+    const temperature = current.temperature?.degrees;
+    const humidity = current.relativeHumidity;
+    const wind = current.wind?.speed?.value;
 
     const condition =
       current.weatherCondition?.description?.text ||
@@ -331,36 +304,25 @@ async function loadWeather(
     const locationName =
       place.name + ", " + (place.admin1 || place.country);
 
-    // CURRENT WEATHER
-    $("wtemp").textContent =
-      temperature.toFixed(1) + "°";
+    const symbol = getWeatherIcon(condition);
 
-    $("wdesc").textContent =
-      condition + " · " + locationName;
+    // MAIN WEATHER PAGE
+    setText("wtemp", temperature.toFixed(1) + "°");
+    setText("wdesc", condition + " · " + locationName);
+    setText("whum", humidity !== undefined ? humidity + "%" : "--");
+    setText("wwind", wind !== undefined ? wind + " km/h" : "--");
+    setText("weatherIcon", symbol);
 
-    $("whum").textContent =
-      humidity !== undefined ? humidity + "%" : "--";
+    setText("weatherStatus", "Google Weather · " + locationName);
 
-    $("wwind").textContent =
-      wind !== undefined ? wind + " km/h" : "--";
+    // DASHBOARD WEATHER CARD
+    setText("sideTemp", temperature.toFixed(1) + "°");
+    setText("sideWeather", condition);
+    setText("sideHum", humidity !== undefined ? humidity + "%" : "--");
+    setText("sideWeatherIcon", symbol);
 
-    $("weatherStatus").textContent =
-      "Google Weather · " + locationName;
-
-    // RIGHT-SIDE DASHBOARD WEATHER
-    $("sideTemp").textContent =
-      temperature.toFixed(1) + "°";
-
-    $("sideWeather").textContent = condition;
-
-    $("sideHum").textContent =
-      humidity !== undefined ? humidity + "%" : "--";
-
-    // UPDATE LOCATION LABEL ONLY WHEN A CITY WAS SAVED
-    // OR THE USER EXPLICITLY SEARCHED FOR ONE.
     if (showLocation) {
-      $("weatherLocationLabel").textContent =
-        "WEATHER / " + place.name.toUpperCase();
+      setText("weatherLocationLabel", "WEATHER / " + place.name.toUpperCase());
     }
 
     // HOURLY FORECAST
@@ -370,56 +332,63 @@ async function loadWeather(
 
         return date
           ? `${String(date.hours ?? 0).padStart(2, "0")}:00`
-          : new Date(hour.interval.startTime).toLocaleTimeString(
-              [],
-              {
-                hour: "2-digit",
-                minute: "2-digit"
-              }
-            );
+          : new Date(hour.interval.startTime).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit"
+            });
       });
 
-      weatherChart.data.datasets[0].data =
-        hours.map(hour =>
-          hour.temperature?.degrees ?? null
-        );
+      weatherChart.data.datasets[0].data = hours.map(
+        hour => hour.temperature?.degrees ?? null
+      );
 
       weatherChart.update();
     }
 
-    // DAILY FORECAST
-    $("daily").innerHTML = days.map(day => {
-      const date = day.displayDate;
+    // DAILY FORECAST WITH WEATHER SYMBOLS
+    const dailyElement = $("daily");
 
-      const dateText = date
-        ? new Date(Date.UTC(
-            date.year,
-            date.month - 1,
-            date.day
-          )).toLocaleDateString("en-PH", {
-            weekday: "short",
-            month: "short",
-            day: "numeric",
-            timeZone: "UTC"
-          })
-        : "Forecast";
+    if (dailyElement) {
+      dailyElement.innerHTML = days.map(day => {
+        const date = day.displayDate;
 
-      const description =
-        day.daytimeForecast?.weatherCondition?.description?.text ||
-        day.nighttimeForecast?.weatherCondition?.description?.text ||
-        "Unknown";
+        const dateText = date
+          ? new Date(Date.UTC(
+              date.year,
+              date.month - 1,
+              date.day
+            )).toLocaleDateString("en-PH", {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              timeZone: "UTC"
+            })
+          : "Forecast";
 
-      const low =
-        day.minTemperature?.degrees ?? "--";
+        const description =
+          day.daytimeForecast?.weatherCondition?.description?.text ||
+          day.nighttimeForecast?.weatherCondition?.description?.text ||
+          "Unknown";
 
-      const high =
-        day.maxTemperature?.degrees ?? "--";
+        const low = day.minTemperature?.degrees ?? "--";
+        const high = day.maxTemperature?.degrees ?? "--";
+        const icon = getWeatherIcon(description);
 
-      return `${dateText} — ${description}, ${low}° / ${high}°`;
-    }).join("<br>");
+        return `
+          <div class="forecast-item">
+            <div class="forecast-icon">${icon}</div>
+            <div class="forecast-details">
+              <strong>${dateText}</strong>
+              <small>${description}</small>
+            </div>
+            <strong>${low}° / ${high}°</strong>
+          </div>
+        `;
+      }).join("");
 
-    if (!days.length) {
-      $("daily").textContent = "Forecast unavailable.";
+      if (!days.length) {
+        dailyElement.textContent = "Forecast unavailable.";
+      }
     }
 
   } catch (error) {
@@ -427,82 +396,86 @@ async function loadWeather(
 
     console.error("BUDDY Weather Error:", error);
 
-    $("weatherStatus").textContent = error.message;
-    $("wdesc").textContent = "Weather unavailable";
+    setText("weatherStatus", error.message);
+    setText("wdesc", "Weather unavailable");
   }
 }
 
 // CITY SEARCH AND SAVING
-$("searchWeather").onclick = () => {
-  const city = $("city").value.trim();
+const searchWeatherButton = $("searchWeather");
 
-  if (!city) return;
+if (searchWeatherButton) {
+  searchWeatherButton.onclick = () => {
+    const city = $("city")?.value.trim();
+    if (!city) return;
 
-  localStorage.setItem(WEATHER_CITY_KEY, city);
-
-  // Show the selected city in the dashboard label.
-  loadWeather(city, true);
-};
+    localStorage.setItem(WEATHER_CITY_KEY, city);
+    loadWeather(city, true);
+  };
+}
 
 // RESTORE SAVED CITY
-const savedWeatherCity =
-  localStorage.getItem(WEATHER_CITY_KEY);
+const savedWeatherCity = localStorage.getItem(WEATHER_CITY_KEY);
 
-if (savedWeatherCity) {
-  $("city").value = savedWeatherCity;
-
-  loadWeather(savedWeatherCity, true);
-
-} else {
-  $("city").value = "Daet, Camarines Norte, Philippines";
-
-  // Load Daet weather initially, but keep the label as WEATHER.
-  loadWeather("Daet, Camarines Norte, Philippines", false);
+if ($("city")) {
+  if (savedWeatherCity) {
+    $("city").value = savedWeatherCity;
+    loadWeather(savedWeatherCity, true);
+  } else {
+    $("city").value = "Daet, Camarines Norte, Philippines";
+    loadWeather("Daet, Camarines Norte, Philippines", false);
+  }
 }
 
 // CLOCKS
 function clocks() {
   const now = new Date();
 
-  $("localClock").textContent =
-    now.toLocaleTimeString("en-PH");
+  setText("localClock", now.toLocaleTimeString("en-PH"));
 
-  $("localDate").textContent =
+  setText(
+    "localDate",
     now.toLocaleDateString("en-PH", {
       weekday: "long",
       year: "numeric",
       month: "long",
       day: "numeric"
-    });
+    })
+  );
 
-  $("sideClock").textContent =
+  setText(
+    "sideClock",
     now.toLocaleTimeString("en-PH", {
       hour: "2-digit",
       minute: "2-digit"
-    });
+    })
+  );
 
-  $("sideDate").textContent =
-    now.toLocaleDateString("en-PH");
+  setText("sideDate", now.toLocaleDateString("en-PH"));
 
-  const timezone = $("tz").value;
+  const timezone = $("tz")?.value || "Asia/Manila";
 
-  $("worldClock").textContent =
+  setText(
+    "worldClock",
     new Intl.DateTimeFormat("en-US", {
       timeZone: timezone,
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit"
-    }).format(now);
+    }).format(now)
+  );
 
-  $("worldDate").textContent =
+  setText(
+    "worldDate",
     new Intl.DateTimeFormat("en-US", {
       timeZone: timezone,
       dateStyle: "full"
-    }).format(now);
+    }).format(now)
+  );
 
   if (alarmAt && now >= alarmAt) {
     alarmAt = null;
-    $("alarmStatus").textContent = "ALARM!";
+    setText("alarmStatus", "ALARM!");
     alert("BUDDY alarm!");
   }
 }
@@ -510,122 +483,166 @@ function clocks() {
 setInterval(clocks, 1000);
 clocks();
 
-$("tz").onchange = clocks;
+if ($("tz")) $("tz").onchange = clocks;
 
 // POMODORO
 function renderPomo() {
-  $("pomo").textContent =
+  setText(
+    "pomo",
     String(Math.floor(pomoLeft / 60)).padStart(2, "0") +
     ":" +
-    String(pomoLeft % 60).padStart(2, "0");
+    String(pomoLeft % 60).padStart(2, "0")
+  );
 }
 
-$("pomoStart").onclick = () => {
-  if (pomoTimer) {
+if ($("pomoStart")) {
+  $("pomoStart").onclick = () => {
+    if (pomoTimer) {
+      clearInterval(pomoTimer);
+      pomoTimer = null;
+      $("pomoStart").textContent = "Resume";
+      return;
+    }
+
+    if (pomoLeft <= 0) {
+      pomoLeft = Math.max(1, Number($("focusMin")?.value || 25)) * 60;
+    }
+
+    $("pomoStart").textContent = "Pause";
+
+    pomoTimer = setInterval(() => {
+      pomoLeft--;
+      renderPomo();
+
+      if (pomoLeft <= 0) {
+        clearInterval(pomoTimer);
+        pomoTimer = null;
+
+        $("pomoStart").textContent = "Start";
+        setText("pomoState", "Session complete");
+
+        alert("Focus session complete!");
+      }
+    }, 1000);
+  };
+}
+
+if ($("pomoReset")) {
+  $("pomoReset").onclick = () => {
     clearInterval(pomoTimer);
     pomoTimer = null;
 
-    $("pomoStart").textContent = "Resume";
-    return;
-  }
+    pomoLeft = Math.max(1, Number($("focusMin")?.value || 25)) * 60;
 
-  if (pomoLeft <= 0) {
-    pomoLeft = Math.max(1, Number($("focusMin").value)) * 60;
-  }
+    setText("pomoStart", "Start");
+    setText("pomoState", "Focus session");
 
-  $("pomoStart").textContent = "Pause";
-
-  pomoTimer = setInterval(() => {
-    pomoLeft--;
     renderPomo();
-
-    if (pomoLeft <= 0) {
-      clearInterval(pomoTimer);
-      pomoTimer = null;
-
-      $("pomoStart").textContent = "Start";
-      $("pomoState").textContent = "Session complete";
-
-      alert("Focus session complete!");
-    }
-  }, 1000);
-};
-
-$("pomoReset").onclick = () => {
-  clearInterval(pomoTimer);
-  pomoTimer = null;
-
-  pomoLeft = Math.max(1, Number($("focusMin").value)) * 60;
-
-  $("pomoStart").textContent = "Start";
-  $("pomoState").textContent = "Focus session";
-
-  renderPomo();
-};
+  };
+}
 
 // ALARM
-$("setAlarm").onclick = () => {
-  const value = $("alarmTime").value;
+if ($("setAlarm")) {
+  $("setAlarm").onclick = () => {
+    const value = $("alarmTime")?.value;
+    if (!value) return;
 
-  if (!value) return;
+    const [hour, minute] = value.split(":").map(Number);
 
-  const [hour, minute] = value.split(":").map(Number);
+    const now = new Date();
+    alarmAt = new Date();
 
-  const now = new Date();
+    alarmAt.setHours(hour, minute, 0, 0);
 
-  alarmAt = new Date();
+    if (alarmAt <= now) {
+      alarmAt.setDate(alarmAt.getDate() + 1);
+    }
 
-  alarmAt.setHours(hour, minute, 0, 0);
-
-  if (alarmAt <= now) {
-    alarmAt.setDate(alarmAt.getDate() + 1);
-  }
-
-  $("alarmStatus").textContent =
-    "Alarm set for " + alarmAt.toLocaleString();
-};
-
-$("clearAlarm").onclick = () => {
-  alarmAt = null;
-  $("alarmStatus").textContent = "No alarm set";
-};
-
-// THEMES
-document.querySelectorAll(".swatch").forEach(button => {
-  button.onclick = () => {
-    const accent = button.dataset.accent;
-
-    document.documentElement.style.setProperty(
-      "--accent",
-      accent
-    );
-
-    document.documentElement.style.setProperty(
-      "--purple",
-      `rgb(${accent})`
-    );
-
-    localStorage.setItem("buddyAccent", accent);
+    setText("alarmStatus", "Alarm set for " + alarmAt.toLocaleString());
   };
-});
+}
 
-const savedAccent = localStorage.getItem("buddyAccent");
+if ($("clearAlarm")) {
+  $("clearAlarm").onclick = () => {
+    alarmAt = null;
+    setText("alarmStatus", "No alarm set");
+  };
+}
 
-if (savedAccent) {
+// CUSTOM THEME COLORS
+function applyTheme(hex) {
+  if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+
+  const clean = hex.substring(1);
+
+  const red = parseInt(clean.substring(0, 2), 16);
+  const green = parseInt(clean.substring(2, 4), 16);
+  const blue = parseInt(clean.substring(4, 6), 16);
+
   document.documentElement.style.setProperty(
     "--accent",
-    savedAccent
+    `${red},${green},${blue}`
   );
 
   document.documentElement.style.setProperty(
     "--purple",
-    `rgb(${savedAccent})`
+    hex
   );
+
+  localStorage.setItem(THEME_KEY, hex);
+
+  if ($("themeColor")) {
+    $("themeColor").value = hex;
+  }
+}
+
+// PRESET COLOR BUTTONS
+document.querySelectorAll(".swatch").forEach(button => {
+  button.onclick = () => {
+    const values = button.dataset.accent.split(",").map(Number);
+
+    const hex = "#" + values.map(value =>
+      Math.max(0, Math.min(255, value))
+        .toString(16)
+        .padStart(2, "0")
+    ).join("");
+
+    applyTheme(hex);
+  };
+});
+
+// CUSTOM COLOR PICKER
+if ($("themeColor")) {
+  $("themeColor").addEventListener("input", event => {
+    applyTheme(event.target.value);
+  });
+}
+
+// RESTORE PREVIOUS THEME
+const savedTheme = localStorage.getItem(THEME_KEY);
+
+if (savedTheme) {
+  applyTheme(savedTheme);
+} else {
+  // Keep compatibility with your old saved theme setting.
+  const oldAccent = localStorage.getItem("buddyAccent");
+
+  if (oldAccent) {
+    const hex = "#" + oldAccent.split(",").map(value =>
+      Number(value).toString(16).padStart(2, "0")
+    ).join("");
+
+    applyTheme(hex);
+  } else {
+    applyTheme("#b45cff");
+  }
 }
 
 // NEURAL ANIMATION
 function neural() {
   const canvas = $("neural");
+  if (!canvas) return;
+
   const context = canvas.getContext("2d");
 
   let width;
@@ -642,24 +659,18 @@ function neural() {
     canvas.width = width * ratio;
     canvas.height = height * ratio;
 
-    context.setTransform(
-      ratio, 0, 0, ratio, 0, 0
-    );
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
 
   window.addEventListener("resize", size);
-
   size();
 
   function frame() {
     context.clearRect(0, 0, width, height);
-
     time += 0.009;
 
     for (let k = 0; k < 38; k++) {
-      const phase =
-        k * 0.17 + time * (k % 2 ? 1 : -0.7);
-
+      const phase = k * 0.17 + time * (k % 2 ? 1 : -0.7);
       const base = 45 + k * 2.6;
 
       context.beginPath();
@@ -681,26 +692,20 @@ function neural() {
           height * 0.51 +
           Math.sin(angle + phase * 0.08) * radius * 0.68;
 
-        if (j) {
-          context.lineTo(x, y);
-        } else {
-          context.moveTo(x, y);
-        }
+        if (j) context.lineTo(x, y);
+        else context.moveTo(x, y);
       }
 
       context.strokeStyle =
         `hsla(${270 + k % 12 * 2},100%,70%,.18)`;
 
       context.lineWidth = k % 7 === 0 ? 1.6 : 0.8;
-
       context.shadowBlur = 12;
       context.shadowColor = "#b54cff";
-
       context.stroke();
     }
 
     context.shadowBlur = 0;
-
     requestAnimationFrame(frame);
   }
 
@@ -715,9 +720,7 @@ function fakeAI() {
 
   const time = Date.now() / 1000;
 
-  aiChart.data.labels.push(
-    new Date().toLocaleTimeString()
-  );
+  aiChart.data.labels.push(new Date().toLocaleTimeString());
 
   aiChart.data.datasets[0].data.push(
     45 + Math.sin(time / 4) * 18 + Math.random() * 10
@@ -736,98 +739,77 @@ setInterval(fakeAI, 1800);
 // FIREBASE CONNECTION
 async function connectFirebase() {
   const config = {
-    apiKey: $("fbKey").value.trim(),
-    databaseURL: $("fbDb").value.trim(),
-    projectId: $("fbProject").value.trim(),
-    authDomain:
-      $("fbProject").value.trim() + ".firebaseapp.com"
+    apiKey: $("fbKey")?.value.trim(),
+    databaseURL: $("fbDb")?.value.trim(),
+    projectId: $("fbProject")?.value.trim(),
+    authDomain: ($("fbProject")?.value.trim() || "") + ".firebaseapp.com"
   };
 
-  if (
-    !config.apiKey ||
-    !config.databaseURL ||
-    !config.projectId
-  ) {
-    $("cloudState").textContent =
-      "Please fill all Firebase fields.";
-
+  if (!config.apiKey || !config.databaseURL || !config.projectId) {
+    setText("cloudState", "Please fill all Firebase fields.");
     return;
   }
 
   try {
-    const app = initializeApp(
-      config,
-      "buddy-" + Date.now()
-    );
+    const app = initializeApp(config, "buddy-" + Date.now());
 
     auth = getAuth(app);
-
     await signInAnonymously(auth);
 
     db = getDatabase(app);
-
     cloudReady = true;
 
-    $("cloudState").textContent =
-      "Firebase connected. Listening for ESP32 telemetry…";
+    setText(
+      "cloudState",
+      "Firebase connected. Listening for ESP32 telemetry…"
+    );
 
-    $("conn").textContent = "CLOUD CONNECTED";
+    setText("conn", "CLOUD CONNECTED");
 
     onValue(ref(db, "buddy/telemetry"), snapshot => {
       const data = snapshot.val();
-
       if (!data) return;
 
-      $("deviceNote").textContent =
+      setText(
+        "deviceNote",
         "Cloud device telemetry received · " +
-        new Date(data.updatedAt || Date.now()).toLocaleTimeString();
+        new Date(data.updatedAt || Date.now()).toLocaleTimeString()
+      );
 
       if (data.freeHeap) {
-        $("heap").textContent =
-          (data.freeHeap / 1024).toFixed(0) + " KB";
-
-        $("heapBig").textContent =
-          (data.freeHeap / 1024).toFixed(0) + " KB";
+        setText("heap", (data.freeHeap / 1024).toFixed(0) + " KB");
+        setText("heapBig", (data.freeHeap / 1024).toFixed(0) + " KB");
       }
 
       if (data.rssi !== undefined) {
-        $("rssi").textContent = data.rssi + " dBm";
-        $("rssiBig").textContent = data.rssi + " dBm";
+        setText("rssi", data.rssi + " dBm");
+        setText("rssiBig", data.rssi + " dBm");
       }
     });
 
   } catch (error) {
-    $("cloudState").textContent =
-      "Firebase connection failed: " + error.message;
+    setText("cloudState", "Firebase connection failed: " + error.message);
   }
 }
 
 // SAVE FIREBASE SETTINGS
-$("saveFirebase").onclick = () => {
-  const config = {
-    apiKey: $("fbKey").value.trim(),
-    databaseURL: $("fbDb").value.trim(),
-    projectId: $("fbProject").value.trim()
+if ($("saveFirebase")) {
+  $("saveFirebase").onclick = () => {
+    const config = {
+      apiKey: $("fbKey")?.value.trim(),
+      databaseURL: $("fbDb")?.value.trim(),
+      projectId: $("fbProject")?.value.trim()
+    };
+
+    if (!config.apiKey || !config.databaseURL || !config.projectId) {
+      setText("cloudState", "Please fill all Firebase fields.");
+      return;
+    }
+
+    localStorage.setItem("buddyFirebaseConfig", JSON.stringify(config));
+    connectFirebase();
   };
-
-  if (
-    !config.apiKey ||
-    !config.databaseURL ||
-    !config.projectId
-  ) {
-    $("cloudState").textContent =
-      "Please fill all Firebase fields.";
-
-    return;
-  }
-
-  localStorage.setItem(
-    "buddyFirebaseConfig",
-    JSON.stringify(config)
-  );
-
-  connectFirebase();
-};
+}
 
 // RESTORE FIREBASE SETTINGS
 const savedFirebase = JSON.parse(
@@ -835,37 +817,37 @@ const savedFirebase = JSON.parse(
 );
 
 if (savedFirebase) {
-  $("fbKey").value = savedFirebase.apiKey;
-  $("fbDb").value = savedFirebase.databaseURL;
-  $("fbProject").value = savedFirebase.projectId;
+  if ($("fbKey")) $("fbKey").value = savedFirebase.apiKey;
+  if ($("fbDb")) $("fbDb").value = savedFirebase.databaseURL;
+  if ($("fbProject")) $("fbProject").value = savedFirebase.projectId;
 
   connectFirebase();
 }
 
 // DEVICE BUTTONS
-$("refreshDevice").onclick = refreshDevice;
+if ($("refreshDevice")) {
+  $("refreshDevice").onclick = refreshDevice;
+}
 
-$("exportCsv").onclick = () => {
-  const rows = [
-    "time,freeHeapKB,rssi",
-    ...telemetry.map(x =>
-      `${x.t},${x.heap},${x.rssi}`
-    )
-  ];
+if ($("exportCsv")) {
+  $("exportCsv").onclick = () => {
+    const rows = [
+      "time,freeHeapKB,rssi",
+      ...telemetry.map(x => `${x.t},${x.heap},${x.rssi}`)
+    ];
 
-  const link = document.createElement("a");
+    const link = document.createElement("a");
 
-  link.href = URL.createObjectURL(
-    new Blob([rows.join("\n")], {
-      type: "text/csv"
-    })
-  );
+    link.href = URL.createObjectURL(
+      new Blob([rows.join("\n")], { type: "text/csv" })
+    );
 
-  link.download = "buddy-telemetry.csv";
-  link.click();
+    link.download = "buddy-telemetry.csv";
+    link.click();
 
-  URL.revokeObjectURL(link.href);
-};
+    URL.revokeObjectURL(link.href);
+  };
+}
 
 // INITIALIZATION
 refreshDevice();
@@ -874,9 +856,9 @@ renderPomo();
 setInterval(refreshDevice, 2500);
 
 window.addEventListener("online", () => {
-  $("conn").textContent = "INTERNET AVAILABLE";
+  setText("conn", "INTERNET AVAILABLE");
 });
 
 window.addEventListener("offline", () => {
-  $("conn").textContent = "OFFLINE";
+  setText("conn", "OFFLINE");
 });

@@ -1400,6 +1400,12 @@ if ($("clearAlarm")) {
 
 
 
+
+/* =====================================================
+   BUDDY THEME-BASED VISUALIZATION
+   Hybrid style · Slow motion · Optimized rendering
+===================================================== */
+
 function neural() {
   const canvas = $("neural");
   if (!canvas) return;
@@ -1418,12 +1424,43 @@ function neural() {
   let animationFrame = null;
 
   const FPS = 24;
-  const FRAME_INTERVAL = 1000 / FPS;
+  const FRAME_TIME = 1000 / FPS;
   const MAX_DPR = 1.25;
-
   const TAU = Math.PI * 2;
 
-  function resizeCanvas() {
+  const clamp = (v, min, max) =>
+    Math.max(min, Math.min(max, v));
+
+  function rgba(hex, alpha = 1) {
+    const clean = (hex || "#ffffff").replace("#", "");
+    const value = parseInt(clean, 16);
+
+    const r = (value >> 16) & 255;
+    const g = (value >> 8) & 255;
+    const b = value & 255;
+
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  function colors() {
+    const p = currentPalette || themes.cosmic;
+
+    return {
+      bg: p.bg,
+      primary: p.accent,
+      secondary: p.accent2,
+      purple: p.purple,
+      blue: p.blue,
+      pink: p.pink,
+      cyan: p.cyan,
+      visual1: p.visual1,
+      visual2: p.visual2,
+      muted: p.muted,
+      mode: p.mode
+    };
+  }
+
+  function resize() {
     const rect = canvas.getBoundingClientRect();
 
     width = Math.max(1, rect.width);
@@ -1438,28 +1475,17 @@ function neural() {
     canvas.height = Math.round(height * dpr);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
   }
 
-  function getColors() {
-    const p = currentPalette || {};
-
-    return {
-      primary: p.visual1 || p.accent || "#9b7cff",
-      secondary: p.visual2 || p.accent2 || "#54c8ff",
-      accent: p.accent || "#a78bfa",
-      accent2: p.accent2 || "#54c8ff",
-      purple: p.purple || "#9b7cff",
-      blue: p.blue || "#54c8ff",
-      cyan: p.cyan || "#67e8f9",
-      glow: p.glow || "rgba(120, 100, 255, 0.12)"
-    };
+  function clear() {
+    ctx.clearRect(0, 0, width, height);
   }
 
-  function strokeCurve(points, color, alpha, lineWidth) {
+  function line(points, color, alpha = 0.5, thickness = 1.3) {
     if (points.length < 2) return;
 
     ctx.beginPath();
-
     ctx.moveTo(points[0][0], points[0][1]);
 
     for (let i = 1; i < points.length; i++) {
@@ -1468,216 +1494,648 @@ function neural() {
 
     ctx.strokeStyle = color;
     ctx.globalAlpha = alpha;
-    ctx.lineWidth = lineWidth;
+    ctx.lineWidth = thickness;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.stroke();
-
     ctx.globalAlpha = 1;
   }
 
-  // COSMIC: slow rotating energy rings
-  function drawCosmic(colors) {
+  function ellipse(cx, cy, rx, ry, rotation, color, alpha, thickness) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, rotation, 0, TAU);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = thickness;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function wave(y, amplitude, frequency, offset, color, alpha, thickness) {
+    const points = [];
+    const segments = 64;
+
+    for (let i = 0; i <= segments; i++) {
+      const x = width * i / segments;
+      const t = i / segments;
+
+      const displacement =
+        Math.sin(t * TAU * frequency + offset) * amplitude +
+        Math.sin(t * TAU * frequency * 0.5 - offset * 0.6) *
+        amplitude * 0.25;
+
+      points.push([x, y + displacement]);
+    }
+
+    line(points, color, alpha, thickness);
+  }
+
+  function filledWave(y, amplitude, frequency, offset, color, alpha) {
+    const segments = 64;
+
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const x = t * width;
+
+      const displacement =
+        Math.sin(t * TAU * frequency + offset) * amplitude +
+        Math.sin(t * TAU * frequency * 0.5 - offset) *
+        amplitude * 0.2;
+
+      ctx.lineTo(x, y + displacement);
+    }
+
+    ctx.lineTo(width, height);
+    ctx.closePath();
+
+    ctx.fillStyle = color;
+    ctx.globalAlpha = alpha;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function softGlow(x, y, radius, color, alpha) {
+    const gradient = ctx.createRadialGradient(
+      x, y, 0,
+      x, y, radius
+    );
+
+    gradient.addColorStop(0, rgba(color, alpha));
+    gradient.addColorStop(1, rgba(color, 0));
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(
+      x - radius,
+      y - radius,
+      radius * 2,
+      radius * 2
+    );
+  }
+
+  // ---------------------------------------------------
+  // COSMIC PURPLE
+  // Energy core, orbital rings and rotating arcs
+  // ---------------------------------------------------
+
+  function drawCosmic(c) {
     const cx = width * 0.5;
     const cy = height * 0.5;
+    const base = Math.min(width, height) * 0.31;
 
-    const base = Math.min(width, height) * 0.30;
+    softGlow(cx, cy, base * 1.5, c.purple, 0.17);
 
-    const ringCount = 7;
-    const segments = 76;
+    // Layered elliptical energy rings
+    for (let i = 0; i < 9; i++) {
+      const radius = base * (0.42 + i * 0.085);
+      const rotation = phase * (i % 2 ? 0.45 : -0.3);
 
-    for (let r = 0; r < ringCount; r++) {
-      const radius = base * (0.42 + r * 0.105);
-      const points = [];
-
-      const tilt = 0.45 + r * 0.08;
-      const rotation = phase * (r % 2 === 0 ? 1 : -0.65);
-
-      for (let i = 0; i <= segments; i++) {
-        const angle = (i / segments) * TAU;
-
-        const wave =
-          Math.sin(angle * 3 + phase + r) * 0.035 +
-          Math.cos(angle * 2 - phase * 0.7) * 0.018;
-
-        const radiusNow = radius * (1 + wave);
-
-        const x = Math.cos(angle + rotation) * radiusNow;
-        const y = Math.sin(angle + rotation) * radiusNow * tilt;
-
-        points.push([cx + x, cy + y]);
-      }
-
-      const color = r % 2 === 0
-        ? colors.primary
-        : colors.secondary;
-
-      strokeCurve(
-        points,
-        color,
-        0.20 + (r % 3) * 0.045,
-        r === 0 ? 1.8 : 1.15
+      ellipse(
+        cx,
+        cy,
+        radius,
+        radius * (0.42 + i * 0.018),
+        rotation,
+        i % 2 ? c.secondary : c.purple,
+        0.18 + (i % 3) * 0.045,
+        i % 3 === 0 ? 1.8 : 1
       );
     }
+
+    // Rotating incomplete orbital arcs
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+
+      const radius = base * (0.65 + i * 0.17);
+      const start = phase * (i % 2 ? -0.6 : 0.8) + i;
+      const end = start + Math.PI * (0.55 + i * 0.08);
+
+      ctx.ellipse(
+        cx,
+        cy,
+        radius,
+        radius * 0.48,
+        i * 0.35,
+        start,
+        end
+      );
+
+      ctx.strokeStyle = i % 2 ? c.cyan : c.pink;
+      ctx.globalAlpha = 0.48;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Inner energy core
+    softGlow(cx, cy, base * 0.45, c.primary, 0.20);
+
+    ellipse(
+      cx,
+      cy,
+      base * 0.24,
+      base * 0.24,
+      phase * 0.2,
+      c.secondary,
+      0.5,
+      1.5
+    );
+
+    ellipse(
+      cx,
+      cy,
+      base * 0.14,
+      base * 0.14,
+      -phase * 0.25,
+      c.purple,
+      0.55,
+      1.5
+    );
   }
 
-  // OCEAN: smooth flowing water currents
-  function drawOcean(colors) {
-    const count = 8;
-    const segments = 70;
+  // ---------------------------------------------------
+  // OCEAN BLUE
+  // Flowing currents, layered water and wave crests
+  // ---------------------------------------------------
 
-    for (let layer = 0; layer < count; layer++) {
-      const points = [];
+  function drawOcean(c) {
+    const center = height * 0.48;
 
-      const baseY =
-        height * 0.22 +
-        (height * 0.56) * (layer / (count - 1));
+    softGlow(
+      width * 0.5,
+      center,
+      Math.min(width, height) * 0.65,
+      c.blue,
+      0.13
+    );
 
-      const amplitude = height * (0.025 + layer * 0.002);
+    // Deep water layers
+    filledWave(
+      height * 0.65,
+      height * 0.12,
+      1.2,
+      phase,
+      c.blue,
+      0.10
+    );
 
-      for (let i = 0; i <= segments; i++) {
-        const x = (i / segments) * width;
+    filledWave(
+      height * 0.75,
+      height * 0.10,
+      1.5,
+      -phase * 0.7,
+      c.cyan,
+      0.10
+    );
 
-        const progress = x / width;
+    // Main water currents
+    for (let i = 0; i < 8; i++) {
+      const y = height * (0.25 + i * 0.075);
 
-        const wave =
-          Math.sin(progress * TAU * 1.25 + phase * 1.2 + layer * 0.65) *
-          amplitude;
-
-        const secondary =
-          Math.sin(progress * TAU * 2.1 - phase * 0.7 + layer) *
-          amplitude * 0.28;
-
-        const y = baseY + wave + secondary;
-
-        points.push([x, y]);
-      }
-
-      strokeCurve(
-        points,
-        layer % 2 === 0 ? colors.primary : colors.secondary,
-        0.24 + (layer % 3) * 0.035,
-        layer === 3 ? 2 : 1.2
+      wave(
+        y,
+        height * (0.035 + i * 0.002),
+        1.15 + (i % 3) * 0.35,
+        phase * (i % 2 ? 0.75 : -0.55) + i * 0.7,
+        i % 2 ? c.cyan : c.blue,
+        0.30,
+        i === 3 ? 2.2 : 1.1
       );
     }
-  }
 
-  // EMERALD: flowing aurora ribbons
-  function drawEmerald(colors) {
-    const count = 7;
-    const segments = 72;
+    // Large flowing current arcs
+    for (let i = 0; i < 3; i++) {
+      const y = height * (0.38 + i * 0.14);
 
-    for (let layer = 0; layer < count; layer++) {
-      const points = [];
-
-      const baseY = height * (
-        0.22 + layer * 0.085
-      );
-
-      for (let i = 0; i <= segments; i++) {
-        const x = (i / segments) * width;
-        const progress = x / width;
-
-        const wave1 =
-          Math.sin(progress * TAU * 1.15 + phase + layer * 0.45) *
-          height * 0.075;
-
-        const wave2 =
-          Math.sin(progress * TAU * 2.0 - phase * 0.65) *
-          height * 0.022;
-
-        points.push([
-          x,
-          baseY + wave1 + wave2
-        ]);
-      }
-
-      strokeCurve(
-        points,
-        layer % 2 === 0 ? colors.primary : colors.secondary,
+      ellipse(
+        width * 0.5,
+        y,
+        width * (0.27 + i * 0.10),
+        height * (0.10 + i * 0.025),
+        Math.sin(phase * 0.4 + i) * 0.08,
+        i % 2 ? c.cyan : c.secondary,
         0.22,
         1.4
       );
     }
   }
 
-  // LIGHT THEMES: soft layered flowing ribbons
-  function drawSoftWaves(colors) {
-    const count = 7;
-    const segments = 70;
+  // ---------------------------------------------------
+  // EMERALD GREEN
+  // Aurora curtains and organic leaf-like ribbons
+  // ---------------------------------------------------
 
-    for (let layer = 0; layer < count; layer++) {
+  function drawEmerald(c) {
+    const cx = width * 0.5;
+
+    softGlow(
+      cx,
+      height * 0.38,
+      Math.min(width, height) * 0.7,
+      c.primary,
+      0.16
+    );
+
+    // Aurora curtains
+    for (let i = 0; i < 7; i++) {
       const points = [];
 
-      const baseY = height * (
-        0.28 + layer * 0.075
+      for (let j = 0; j <= 64; j++) {
+        const t = j / 64;
+        const x = t * width;
+
+        const bend =
+          Math.sin(t * TAU * 1.1 + phase + i * 0.55) *
+          height * 0.09;
+
+        const fold =
+          Math.sin(t * TAU * 2.2 - phase * 0.55) *
+          height * 0.025;
+
+        const y =
+          height * (0.22 + i * 0.085) +
+          bend + fold;
+
+        points.push([x, y]);
+      }
+
+      line(
+        points,
+        i % 2 ? c.cyan : c.primary,
+        0.28,
+        i === 3 ? 2.1 : 1.2
+      );
+    }
+
+    // Leaf-shaped curves
+    for (let i = 0; i < 4; i++) {
+      const x = width * (0.2 + i * 0.2);
+      const y = height * 0.52;
+      const sway = Math.sin(phase * 0.55 + i) * 12;
+
+      ctx.beginPath();
+      ctx.moveTo(x - 25, y + 35);
+
+      ctx.bezierCurveTo(
+        x - 55, y - 10 + sway,
+        x + 10, y - 55 + sway,
+        x + 35, y - 75
       );
 
-      for (let i = 0; i <= segments; i++) {
-        const x = (i / segments) * width;
-        const progress = x / width;
+      ctx.bezierCurveTo(
+        x + 25, y - 20,
+        x + 5, y + 20,
+        x - 25, y + 35
+      );
 
-        const wave1 =
-          Math.sin(
-            progress * TAU * 1.3 +
-            phase * 0.8 +
-            layer * 0.6
-          ) * height * 0.055;
+      ctx.strokeStyle = i % 2 ? c.cyan : c.secondary;
+      ctx.globalAlpha = 0.32;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
 
-        const wave2 =
-          Math.sin(
-            progress * TAU * 2.1 -
-            phase * 0.45 +
-            layer * 0.35
-          ) * height * 0.018;
+  // ---------------------------------------------------
+  // LAVENDER
+  // Soft floral petals and elegant curved ribbons
+  // ---------------------------------------------------
+
+  function drawLavender(c) {
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const radius = Math.min(width, height) * 0.24;
+
+    softGlow(cx, cy, radius * 1.8, c.purple, 0.14);
+
+    // Floral petal outlines
+    for (let i = 0; i < 6; i++) {
+      const angle = i * TAU / 6 + phase * 0.12;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+
+      ctx.bezierCurveTo(
+        -radius * 0.55, -radius * 0.65,
+        radius * 0.55, -radius * 1.15,
+        0, -radius * 1.65
+      );
+
+      ctx.bezierCurveTo(
+        -radius * 0.55, -radius * 1.15,
+        radius * 0.55, -radius * 0.65,
+        0, 0
+      );
+
+      ctx.strokeStyle = i % 2 ? c.pink : c.purple;
+      ctx.globalAlpha = 0.32;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+
+    // Soft surrounding ribbons
+    for (let i = 0; i < 5; i++) {
+      wave(
+        height * (0.28 + i * 0.11),
+        height * 0.035,
+        1.25,
+        phase * 0.55 + i,
+        i % 2 ? c.pink : c.secondary,
+        0.25,
+        1.2
+      );
+    }
+
+    ellipse(
+      cx,
+      cy,
+      radius * 0.25,
+      radius * 0.25,
+      0,
+      c.pink,
+      0.5,
+      1.5
+    );
+  }
+
+  // ---------------------------------------------------
+  // SKY BLUE
+  // Floating cloud forms, sunlight and sky currents
+  // ---------------------------------------------------
+
+  function drawSky(c) {
+    const sunX = width * 0.5;
+    const sunY = height * 0.40;
+    const sunR = Math.min(width, height) * 0.15;
+
+    softGlow(sunX, sunY, sunR * 2.5, c.cyan, 0.18);
+
+    // Sun
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunR, 0, TAU);
+    ctx.fillStyle = rgba(c.cyan, 0.12);
+    ctx.fill();
+
+    ellipse(
+      sunX,
+      sunY,
+      sunR * 1.3,
+      sunR * 1.3,
+      0,
+      c.blue,
+      0.35,
+      1.4
+    );
+
+    // Floating cloud-like outlines
+    for (let i = 0; i < 3; i++) {
+      const x = width * (0.22 + i * 0.28);
+      const y = height * (0.64 + (i % 2) * 0.10);
+      const shift = Math.sin(phase * 0.35 + i) * 8;
+
+      ctx.beginPath();
+      ctx.moveTo(x - 55 + shift, y);
+
+      ctx.bezierCurveTo(
+        x - 65 + shift, y - 24,
+        x - 35 + shift, y - 35,
+        x - 18 + shift, y - 20
+      );
+
+      ctx.bezierCurveTo(
+        x - 5 + shift, y - 55,
+        x + 35 + shift, y - 48,
+        x + 38 + shift, y - 20
+      );
+
+      ctx.bezierCurveTo(
+        x + 75 + shift, y - 20,
+        x + 78 + shift, y,
+        x + 55 + shift, y
+      );
+
+      ctx.strokeStyle = i % 2 ? c.cyan : c.blue;
+      ctx.globalAlpha = 0.38;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // High-altitude flowing bands
+    for (let i = 0; i < 5; i++) {
+      wave(
+        height * (0.18 + i * 0.10),
+        height * 0.025,
+        1.4,
+        phase * 0.5 + i,
+        i % 2 ? c.cyan : c.blue,
+        0.23,
+        1.2
+      );
+    }
+  }
+
+  // ---------------------------------------------------
+  // SUNRISE
+  // Warm sun, horizon, rays and layered sky
+  // ---------------------------------------------------
+
+  function drawSunrise(c) {
+    const cx = width * 0.5;
+    const cy = height * 0.47;
+    const sunR = Math.min(width, height) * 0.19;
+
+    softGlow(cx, cy, sunR * 2.7, c.pink, 0.17);
+
+    // Sun disc
+    ctx.beginPath();
+    ctx.arc(cx, cy, sunR, 0, TAU);
+
+    ctx.fillStyle = rgba(c.pink, 0.16);
+    ctx.fill();
+
+    ctx.strokeStyle = rgba(c.primary, 0.55);
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Sun rays
+    for (let i = 0; i < 12; i++) {
+      const angle = i * TAU / 12 + phase * 0.08;
+
+      const inner = sunR * 1.22;
+      const outer = sunR * (1.40 + (i % 2) * 0.12);
+
+      ctx.beginPath();
+      ctx.moveTo(
+        cx + Math.cos(angle) * inner,
+        cy + Math.sin(angle) * inner
+      );
+
+      ctx.lineTo(
+        cx + Math.cos(angle) * outer,
+        cy + Math.sin(angle) * outer
+      );
+
+      ctx.strokeStyle = c.primary;
+      ctx.globalAlpha = 0.30;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Horizon layers
+    filledWave(
+      height * 0.69,
+      height * 0.035,
+      1.1,
+      phase * 0.35,
+      c.pink,
+      0.10
+    );
+
+    filledWave(
+      height * 0.77,
+      height * 0.045,
+      1.4,
+      -phase * 0.3,
+      c.primary,
+      0.10
+    );
+
+    for (let i = 0; i < 4; i++) {
+      wave(
+        height * (0.68 + i * 0.075),
+        height * 0.025,
+        1.3,
+        phase * 0.4 + i,
+        i % 2 ? c.pink : c.primary,
+        0.32,
+        1.4
+      );
+    }
+  }
+
+  // ---------------------------------------------------
+  // CUSTOM COLOR
+  // Adaptive abstract ribbons
+  // ---------------------------------------------------
+
+  function drawCustom(c) {
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const base = Math.min(width, height) * 0.30;
+
+    softGlow(cx, cy, base * 1.7, c.primary, 0.14);
+
+    for (let i = 0; i < 7; i++) {
+      const points = [];
+
+      for (let j = 0; j <= 64; j++) {
+        const angle = j / 64 * TAU;
+
+        const radius = base * (
+          0.45 + i * 0.075 +
+          Math.sin(angle * 3 + phase + i) * 0.035
+        );
 
         points.push([
-          x,
-          baseY + wave1 + wave2
+          cx + Math.cos(angle + phase * 0.12) * radius * 1.3,
+          cy + Math.sin(angle + phase * 0.12) * radius * 0.68
         ]);
       }
 
-      strokeCurve(
+      line(
         points,
-        layer % 2 === 0 ? colors.primary : colors.secondary,
+        i % 2 ? c.secondary : c.primary,
+        0.25,
+        1.3
+      );
+    }
+
+    for (let i = 0; i < 4; i++) {
+      wave(
+        height * (0.28 + i * 0.14),
+        height * 0.035,
+        1.2,
+        phase * 0.5 + i,
+        i % 2 ? c.secondary : c.primary,
         0.20,
-        1.35
+        1.1
       );
     }
   }
 
+  // ---------------------------------------------------
+  // MAIN DRAW
+  // ---------------------------------------------------
+
   function draw() {
-    const colors = getColors();
+    if (!width || !height) return;
 
-    ctx.clearRect(0, 0, width, height);
+    clear();
 
-    const theme = activeTheme || "cosmic";
+    const c = colors();
 
-    if (theme === "cosmic") {
-      drawCosmic(colors);
-    } else if (theme === "ocean") {
-      drawOcean(colors);
-    } else if (theme === "emerald") {
-      drawEmerald(colors);
-    } else {
-      drawSoftWaves(colors);
+    // Use the actual theme ID, not the display name.
+    switch (activeTheme) {
+      case "cosmic":
+        drawCosmic(c);
+        break;
+
+      case "ocean":
+        drawOcean(c);
+        break;
+
+      case "emerald":
+        drawEmerald(c);
+        break;
+
+      case "lavender":
+        drawLavender(c);
+        break;
+
+      case "sky":
+        drawSky(c);
+        break;
+
+      case "sunrise":
+        drawSunrise(c);
+        break;
+
+      case "custom":
+      default:
+        drawCustom(c);
+        break;
     }
   }
+
+  // ---------------------------------------------------
+  // LOW-LOAD ANIMATION LOOP
+  // ---------------------------------------------------
 
   function animate(timestamp) {
     animationFrame = null;
 
     if (document.hidden) return;
 
-    if (timestamp - lastFrame >= FRAME_INTERVAL) {
+    if (timestamp - lastFrame >= FRAME_TIME) {
       const delta = lastFrame
         ? Math.min(timestamp - lastFrame, 100)
-        : FRAME_INTERVAL;
+        : FRAME_TIME;
 
       lastFrame = timestamp;
 
-      // Slow, consistent movement
-      phase += delta * 0.00016;
+      // Slow movement
+      phase += delta * 0.00012;
 
       draw();
     }
@@ -1685,44 +2143,43 @@ function neural() {
     animationFrame = requestAnimationFrame(animate);
   }
 
-  function startAnimation() {
+  function start() {
     if (animationFrame !== null || document.hidden) return;
 
     lastFrame = 0;
     animationFrame = requestAnimationFrame(animate);
   }
 
-  function stopAnimation() {
+  function stop() {
     if (animationFrame !== null) {
       cancelAnimationFrame(animationFrame);
       animationFrame = null;
     }
   }
 
-  function handleVisibility() {
+  function visibilityChanged() {
     if (document.hidden) {
-      stopAnimation();
+      stop();
     } else {
-      startAnimation();
+      start();
     }
   }
 
-  resizeCanvas();
-
-  window.addEventListener("resize", resizeCanvas, {
+  window.addEventListener("resize", resize, {
     passive: true
   });
 
   document.addEventListener(
     "visibilitychange",
-    handleVisibility
+    visibilityChanged
   );
 
-  draw();
-  startAnimation();
+  resize();
+  start();
 }
 
 neural();
+
 
 
 /* =====================================================

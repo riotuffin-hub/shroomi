@@ -14,7 +14,113 @@ function chart(id,label,color){return new Chart($(id),{type:"line",data:{labels:
 if(window.Chart){weatherChart=chart("weatherChart","Temperature °C","#b45cff");telemetryChart=chart("telemetryChart","Free heap KB","#568dff");aiChart=chart("aiChart","Simulated activity","#d65bff");}
 async function geocode(q){let u="https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=1&language=en&format=json";let r=await fetch(u);let d=await r.json();if(!d.results?.length)throw Error("Location not found");return d.results[0]}
 function desc(c){if(c===0)return"Clear sky";if(c<=3)return"Partly cloudy";if(c===45||c===48)return"Fog";if(c>=51&&c<=67)return"Drizzle / rain";if(c>=80&&c<=82)return"Rain showers";if(c>=95)return"Thunderstorm";return"Cloudy"}
-async function loadWeather(q="Daet, Camarines Norte, Philippines"){try{$("weatherStatus").textContent="Finding location…";let p=await geocode(q);let u=`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7`;let r=await fetch(u);let d=await r.json();$("wtemp").textContent=d.current.temperature_2m.toFixed(1)+"°";$("wdesc").textContent=desc(d.current.weather_code)+" · "+p.name+", "+(p.admin1||p.country);$("whum").textContent=d.current.relative_humidity_2m+"%";$("wwind").textContent=d.current.wind_speed_10m+" km/h";$("weatherStatus").textContent="Live Open-Meteo · "+p.name+", "+p.country;$("sideTemp").textContent=d.current.temperature_2m.toFixed(1)+"°";$("sideWeather").textContent=desc(d.current.weather_code);$("sideHum").textContent=d.current.relative_humidity_2m+"%";if(weatherChart){weatherChart.data.labels=d.hourly.time.slice(0,24).map(x=>x.slice(11,16));weatherChart.data.datasets[0].data=d.hourly.temperature_2m.slice(0,24);weatherChart.update()}$("daily").innerHTML=d.daily.time.map((x,i)=>`${new Date(x+"T00:00:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})} — ${desc(d.daily.weather_code[i])}, ${d.daily.temperature_2m_min[i]}° / ${d.daily.temperature_2m_max[i]}°`).join("<br>")}catch(e){$("weatherStatus").textContent=e.message;$("wdesc").textContent="Weather unavailable";}}
+
+async function loadWeather(q = "Daet, Camarines Norte, Philippines") {
+  try {
+    $("weatherStatus").textContent = "Finding location…";
+
+    const p = await geocode(q);
+
+    const workerURL =
+      "https://buddy-weather.efajeonkielp.workers.dev/";
+
+    const url = new URL(workerURL);
+    url.searchParams.set("lat", p.latitude);
+    url.searchParams.set("lon", p.longitude);
+
+    $("weatherStatus").textContent = "Connecting to Google Weather…";
+
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw Error(data.error || "Google Weather connection failed.");
+    }
+
+    const c = data.current;
+    const hours = data.hourly.forecastHours || [];
+    const days = data.daily.forecastDays || [];
+
+    const temperature = c.temperature?.degrees;
+    const humidity = c.relativeHumidity;
+    const wind = c.wind?.speed?.value;
+    const condition =
+      c.weatherCondition?.description?.text || "Unknown conditions";
+
+    if (temperature === undefined) {
+      throw Error("Google Weather returned incomplete data.");
+    }
+
+    $("wtemp").textContent = temperature.toFixed(1) + "°";
+    $("wdesc").textContent =
+      condition + " · " + p.name + ", " + (p.admin1 || p.country);
+
+    $("whum").textContent =
+      humidity !== undefined ? humidity + "%" : "--";
+
+    $("wwind").textContent =
+      wind !== undefined ? wind + " km/h" : "--";
+
+    $("weatherStatus").textContent =
+      "Google Weather · " + p.name + ", " + p.country;
+
+    $("sideTemp").textContent = temperature.toFixed(1) + "°";
+    $("sideWeather").textContent = condition;
+    $("sideHum").textContent =
+      humidity !== undefined ? humidity + "%" : "--";
+
+    if (weatherChart) {
+      weatherChart.data.labels = hours.map(h => {
+        const d = h.displayDateTime;
+        return d
+          ? `${String(d.hours ?? 0).padStart(2, "0")}:00`
+          : new Date(h.interval.startTime).toLocaleTimeString(
+              [], { hour: "2-digit", minute: "2-digit" }
+            );
+      });
+
+      weatherChart.data.datasets[0].data =
+        hours.map(h => h.temperature?.degrees ?? null);
+
+      weatherChart.update();
+    }
+
+    $("daily").innerHTML = days.map(day => {
+      const date = day.displayDate;
+
+      const dateText = date
+        ? new Date(Date.UTC(
+            date.year, date.month - 1, date.day
+          )).toLocaleDateString("en-PH", {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+            timeZone: "UTC"
+          })
+        : "Forecast";
+
+      const description =
+        day.daytimeForecast?.weatherCondition?.description?.text ||
+        day.nighttimeForecast?.weatherCondition?.description?.text ||
+        "Unknown";
+
+      const low = day.minTemperature?.degrees ?? "--";
+      const high = day.maxTemperature?.degrees ?? "--";
+
+      return `${dateText} — ${description}, ${low}° / ${high}°`;
+    }).join("<br>");
+
+    if (!days.length) {
+      $("daily").textContent = "Forecast unavailable.";
+    }
+
+  } catch (error) {
+    console.error("BUDDY Weather Error:", error);
+    $("weatherStatus").textContent = error.message;
+    $("wdesc").textContent = "Weather unavailable";
+  }
+}
+
 const WEATHER_CITY_KEY = "buddyWeatherCity";
 
 $("searchWeather").onclick = () => {

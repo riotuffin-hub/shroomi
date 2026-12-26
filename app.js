@@ -1406,232 +1406,229 @@ if ($("clearAlarm")) {
 
 
 
-function neural() {
-  const c = $("neural");
-  if (!c) return;
 
-  const x = c.getContext("2d");
-  if (!x) return;
+function neural() {
+  const canvas = $("neural");
+  if (!canvas) return;
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
 
   let w = 0;
   let h = 0;
-  let t = 0;
+  let time = 0;
   let animationId = null;
   let lastFrame = 0;
 
-  const FPS = 24;
+  // Performance settings
+  const FPS = 20;
   const FRAME_TIME = 1000 / FPS;
-  const MAX_DPR = 1.25;
+  const MAX_DPR = 1.15;
 
-  // Dense layers of flowing contour lines
-  const layers = [
-    { count: 32, scale: 0.94, speed: 0.38, alpha: 0.12, width: 0.65 },
-    { count: 36, scale: 0.76, speed: 0.30, alpha: 0.16, width: 0.75 },
-    { count: 34, scale: 0.58, speed: 0.23, alpha: 0.20, width: 0.85 },
-    { count: 26, scale: 0.39, speed: 0.17, alpha: 0.24, width: 1.0 },
-    { count: 16, scale: 0.23, speed: 0.12, alpha: 0.30, width: 1.1 }
-  ];
+  const LINE_COUNT = 100;
+  const POINTS = 72;
 
-  function getAccent() {
-    return getComputedStyle(document.documentElement)
-      .getPropertyValue("--purple")
-      .trim() || "#b55bff";
+  // Convert the selected accent color into RGB
+  function readAccent() {
+  const value = getComputedStyle(document.documentElement)
+    .getPropertyValue("--purple")
+    .trim();
+
+  if (value.startsWith("#")) {
+    let hex = value.slice(1);
+
+    if (hex.length === 3) {
+      hex = hex.split("").map(c => c + c).join("");
+    }
+
+    if (/^[0-9a-fA-F]{6}$/.test(hex)) {
+      return [
+        parseInt(hex.slice(0, 2), 16),
+        parseInt(hex.slice(2, 4), 16),
+        parseInt(hex.slice(4, 6), 16)
+      ];
+    }
+  }
+
+  const rgb = value.match(/[\d.]+/g);
+
+  if (rgb && rgb.length >= 3) {
+    return rgb.slice(0, 3).map(Number);
+  }
+
+  return [180, 92, 255];
+}
+
+  // RGB to HSL
+  function rgbToHsl(rgb) {
+    let r = rgb[0] / 255;
+    let g = rgb[1] / 255;
+    let b = rgb[2] / 255;
+
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+
+    let h = 0;
+    let s = 0;
+    let l = (max + min) / 2;
+
+    if (max !== min) {
+      const d = max - min;
+
+      s = l > 0.5
+        ? d / (2 - max - min)
+        : d / (max + min);
+
+      switch (max) {
+        case r:
+          h = (g - b) / d + (g < b ? 6 : 0);
+          break;
+        case g:
+          h = (b - r) / d + 2;
+          break;
+        case b:
+          h = (r - g) / d + 4;
+          break;
+      }
+
+      h /= 6;
+    }
+
+    return { h: h * 360, s, l };
+  }
+
+  // Create three harmonious colors from the selected accent
+  function getPalette() {
+    const base = rgbToHsl(readAccent());
+
+    const saturation = Math.max(0.78, base.s);
+    const lightness = Math.max(0.62, Math.min(0.72, base.l));
+
+    return [
+      `hsl(${base.h} ${saturation * 100}% ${lightness * 100}%)`,
+      `hsl(${(base.h + 120) % 360} ${saturation * 100}% 68%)`,
+      `hsl(${(base.h + 240) % 360} ${saturation * 100}% 70%)`
+    ];
   }
 
   function resize() {
-    const rect = c.getBoundingClientRect();
+    const rect = canvas.getBoundingClientRect();
 
     w = rect.width;
     h = rect.height;
 
     if (!w || !h) return;
 
-    const d = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    const d = Math.min(
+      window.devicePixelRatio || 1,
+      MAX_DPR
+    );
 
-    c.width = Math.round(w * d);
-    c.height = Math.round(h * d);
+    canvas.width = Math.round(w * d);
+    canvas.height = Math.round(h * d);
 
-    x.setTransform(d, 0, 0, d, 0, 0);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
   }
 
-  function drawContour(layer, index, phase, accent) {
-    const cx = w * 0.5;
-    const cy = h * 0.51;
+  // Draw one group of 100 flowing contour lines
+  function drawGroup(group, color, phase) {
+    const minSize = Math.min(w, h);
 
-    const base = Math.min(w, h) * layer.scale * 0.48;
-    const points = 130;
+    const centers = [
+      { x: 0.50, y: 0.50, scale: 0.47 },
+      { x: 0.31, y: 0.52, scale: 0.38 },
+      { x: 0.69, y: 0.48, scale: 0.38 }
+    ];
 
-    x.beginPath();
+    const center = centers[group];
 
-    for (let j = 0; j <= points; j++) {
-      const a = (j / points) * Math.PI * 2;
+    const cx = w * center.x;
+    const cy = h * center.y;
 
-      const wave1 =
-        Math.sin(a * 3 + phase + index * 0.12) *
-        base * 0.075;
+    const xStretch = group === 0 ? 1.30 : 1.05;
+    const yStretch = group === 0 ? 0.72 : 0.88;
 
-      const wave2 =
-        Math.cos(a * 5 - phase * 0.8 + index * 0.04) *
-        base * 0.045;
+    for (let i = 0; i < LINE_COUNT; i++) {
+      const progress = i / (LINE_COUNT - 1);
 
-      const wave3 =
-        Math.sin(a * 7 + phase * 0.55) *
-        base * 0.025;
+      const radius =
+        minSize * (0.035 + progress * center.scale);
 
-      const wave4 =
-        Math.cos(a * 2 - phase * 0.35) *
-        base * 0.055;
+      const movement = phase + progress * 3.5;
 
-      const wave5 =
-        Math.sin(a * 9 + phase * 0.25 + index) *
-        base * 0.012;
+      ctx.beginPath();
 
-      const r = base + wave1 + wave2 + wave3 + wave4 + wave5;
+      for (let j = 0; j <= POINTS; j++) {
+        const a = (j / POINTS) * Math.PI * 2;
 
-      const px =
-        cx +
-        Math.cos(a + phase * 0.035) * r * 1.32 +
-        Math.sin(a * 2 + phase) * base * 0.035;
+        let distortion;
 
-      const py =
-        cy +
-        Math.sin(a + phase * 0.035) * r * 0.72 +
-        Math.cos(a * 3 - phase) * base * 0.025;
+        if (group === 0) {
+          distortion =
+            Math.sin(a * 3 + movement) * radius * 0.105 +
+            Math.cos(a * 5 - movement * 0.7) * radius * 0.055 +
+            Math.sin(a * 8 + movement * 0.4) * radius * 0.025;
+        } else if (group === 1) {
+          distortion =
+            Math.sin(a * 4 + movement * 0.8) * radius * 0.12 +
+            Math.cos(a * 6 - movement) * radius * 0.055 +
+            Math.sin(a * 9 + movement * 0.3) * radius * 0.025;
+        } else {
+          distortion =
+            Math.cos(a * 3 - movement * 0.8) * radius * 0.12 +
+            Math.sin(a * 7 + movement * 0.65) * radius * 0.06 +
+            Math.cos(a * 10 - movement * 0.3) * radius * 0.025;
+        }
 
-      if (j === 0) {
-        x.moveTo(px, py);
-      } else {
-        x.lineTo(px, py);
-      }
-    }
+        const r = radius + distortion;
 
-    x.closePath();
+        const rotation =
+          phase * 0.025 +
+          group * 0.12;
 
-    x.globalAlpha = layer.alpha;
-    x.strokeStyle = accent;
-    x.lineWidth = layer.width;
-    x.stroke();
-  }
-
-  // Additional flowing lines across the background
-  function drawFlowLines(phase, accent) {
-    const lineCount = 34;
-
-    for (let i = 0; i < lineCount; i++) {
-      const offset = i / lineCount;
-
-      x.beginPath();
-
-      for (let j = 0; j <= 110; j++) {
-        const p = j / 110;
-
-        const wave1 =
-          Math.sin(p * 7 + phase * 0.5 + offset * 3) *
-          h * 0.075;
-
-        const wave2 =
-          Math.cos(p * 12 - phase * 0.3 + offset) *
-          h * 0.025;
-
-        const wave3 =
-          Math.sin(p * 18 + phase * 0.2 + offset * 5) *
-          h * 0.012;
-
-        const px = w * (0.04 + p * 0.92);
+        const px =
+          cx +
+          Math.cos(a + rotation) * r * xStretch +
+          Math.sin(a * 2 + movement) * radius * 0.035;
 
         const py =
-          h * 0.5 +
-          wave1 +
-          wave2 +
-          wave3 +
-          (offset - 0.5) * h * 0.68;
+          cy +
+          Math.sin(a + rotation) * r * yStretch +
+          Math.cos(a * 3 - movement) * radius * 0.035;
 
         if (j === 0) {
-          x.moveTo(px, py);
+          ctx.moveTo(px, py);
         } else {
-          x.lineTo(px, py);
+          ctx.lineTo(px, py);
         }
       }
 
-      x.globalAlpha = 0.035 + offset * 0.025;
-      x.strokeStyle = accent;
-      x.lineWidth = 0.7;
-      x.stroke();
-    }
-  }
+      ctx.closePath();
 
-  // Fine inner contours for added visual complexity
-  function drawInnerContours(phase, accent) {
-    const cx = w * 0.5;
-    const cy = h * 0.5;
-    const total = 22;
-
-    for (let i = 0; i < total; i++) {
-      const radius = 0.035 + i * 0.012;
-      const points = 100;
-
-      x.beginPath();
-
-      for (let j = 0; j <= points; j++) {
-        const a = j / points * Math.PI * 2;
-
-        const distortion =
-          Math.sin(a * 4 + phase * 0.3) * 0.012 +
-          Math.cos(a * 7 - phase * 0.2) * 0.006;
-
-        const r = (radius + distortion) * Math.min(w, h);
-
-        const px = cx + Math.cos(a + phase * 0.025) * r * 1.3;
-        const py = cy + Math.sin(a + phase * 0.025) * r * 0.75;
-
-        if (j === 0) {
-          x.moveTo(px, py);
-        } else {
-          x.lineTo(px, py);
-        }
-      }
-
-      x.closePath();
-      x.globalAlpha = 0.12;
-      x.strokeStyle = accent;
-      x.lineWidth = 0.75;
-      x.stroke();
+      // Thin, layered strokes
+      ctx.globalAlpha = 0.11 + progress * 0.15;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 0.55 + progress * 0.35;
+      ctx.stroke();
     }
   }
 
   function draw() {
     if (!w || !h) return;
 
-    x.clearRect(0, 0, w, h);
+    ctx.clearRect(0, 0, w, h);
 
-    const phase = t;
-    const accent = getAccent();
+    const colors = getPalette();
 
-    // Main dense contour layers
-    layers.forEach((layer, layerIndex) => {
-      for (let i = 0; i < layer.count; i++) {
-        const adjusted = {
-          ...layer,
-          scale: layer.scale * (0.30 + i / layer.count * 0.70),
-          alpha: layer.alpha * (0.45 + i / layer.count * 0.55)
-        };
+    // Three independent formations
+    // 100 lines each = 300 contour lines total
+    drawGroup(0, colors[0], time);
+    drawGroup(1, colors[1], time * 0.78 + 1.5);
+    drawGroup(2, colors[2], time * 0.65 + 3.0);
 
-        drawContour(
-          adjusted,
-          i + layerIndex * 37,
-          phase * layer.speed + layerIndex * 1.3,
-          accent
-        );
-      }
-    });
+    ctx.globalAlpha = 1;
 
-    // Additional artistic details
-    drawFlowLines(phase, accent);
-    drawInnerContours(phase, accent);
-
-    x.globalAlpha = 1;
-
-    t += 0.008;
+    time += 0.008;
   }
 
   function animate(now) {

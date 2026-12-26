@@ -15,7 +15,22 @@ if(window.Chart){weatherChart=chart("weatherChart","Temperature °C","#b45cff");
 async function geocode(q){let u="https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=1&language=en&format=json";let r=await fetch(u);let d=await r.json();if(!d.results?.length)throw Error("Location not found");return d.results[0]}
 function desc(c){if(c===0)return"Clear sky";if(c<=3)return"Partly cloudy";if(c===45||c===48)return"Fog";if(c>=51&&c<=67)return"Drizzle / rain";if(c>=80&&c<=82)return"Rain showers";if(c>=95)return"Thunderstorm";return"Cloudy"}
 async function loadWeather(q="Daet, Camarines Norte, Philippines"){try{$("weatherStatus").textContent="Finding location…";let p=await geocode(q);let u=`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7`;let r=await fetch(u);let d=await r.json();$("wtemp").textContent=d.current.temperature_2m.toFixed(1)+"°";$("wdesc").textContent=desc(d.current.weather_code)+" · "+p.name+", "+(p.admin1||p.country);$("whum").textContent=d.current.relative_humidity_2m+"%";$("wwind").textContent=d.current.wind_speed_10m+" km/h";$("weatherStatus").textContent="Live Open-Meteo · "+p.name+", "+p.country;$("sideTemp").textContent=d.current.temperature_2m.toFixed(1)+"°";$("sideWeather").textContent=desc(d.current.weather_code);$("sideHum").textContent=d.current.relative_humidity_2m+"%";if(weatherChart){weatherChart.data.labels=d.hourly.time.slice(0,24).map(x=>x.slice(11,16));weatherChart.data.datasets[0].data=d.hourly.temperature_2m.slice(0,24);weatherChart.update()}$("daily").innerHTML=d.daily.time.map((x,i)=>`${new Date(x+"T00:00:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})} — ${desc(d.daily.weather_code[i])}, ${d.daily.temperature_2m_min[i]}° / ${d.daily.temperature_2m_max[i]}°`).join("<br>")}catch(e){$("weatherStatus").textContent=e.message;$("wdesc").textContent="Weather unavailable";}}
-$("searchWeather").onclick=()=>loadWeather($("city").value.trim());
+const WEATHER_CITY_KEY = "buddyWeatherCity";
+
+$("searchWeather").onclick = () => {
+  const city = $("city").value.trim();
+
+  if (!city) return;
+
+  localStorage.setItem(WEATHER_CITY_KEY, city);
+  loadWeather(city);
+};
+
+const savedWeatherCity =
+  localStorage.getItem(WEATHER_CITY_KEY) || "Daet";
+
+$("city").value = savedWeatherCity;
+loadWeather(savedWeatherCity);
 function clocks(){let now=new Date();$("localClock").textContent=now.toLocaleTimeString("en-PH");$("localDate").textContent=now.toLocaleDateString("en-PH",{weekday:"long",year:"numeric",month:"long",day:"numeric"});$("sideClock").textContent=now.toLocaleTimeString("en-PH",{hour:"2-digit",minute:"2-digit"});$("sideDate").textContent=now.toLocaleDateString("en-PH");let tz=$("tz").value;$("worldClock").textContent=new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(now);$("worldDate").textContent=new Intl.DateTimeFormat("en-US",{timeZone:tz,dateStyle:"full"}).format(now);if(alarmAt&&now>=alarmAt){alarmAt=null;$("alarmStatus").textContent="ALARM!";alert("BUDDY alarm!");}}
 setInterval(clocks,1000);clocks();$("tz").onchange=clocks;
 function renderPomo(){$("pomo").textContent=String(Math.floor(pomoLeft/60)).padStart(2,"0")+":"+String(pomoLeft%60).padStart(2,"0")}

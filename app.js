@@ -1727,352 +1727,654 @@ function neural() {
   // Aurora curtains and organic leaf-like ribbons
   // ---------------------------------------------------
 
+  
+  // ---------------------------------------------------
+  // EMERALD GREEN — FOREST / NATURE
+  // Layered hills, trees, leaves and flowing foliage
+  // ---------------------------------------------------
+
   function drawEmerald(c) {
-    const cx = width * 0.5;
+    const sway = Math.sin(phase * 0.35);
 
     softGlow(
-      cx,
-      height * 0.38,
-      Math.min(width, height) * 0.7,
+      width * 0.5,
+      height * 0.35,
+      Math.min(width, height) * 0.65,
+      c.primary,
+      0.14
+    );
+
+    // Distant forest hills
+    filledWave(
+      height * 0.57,
+      height * 0.09,
+      1.1,
+      phase * 0.2,
+      c.cyan,
+      0.10
+    );
+
+    filledWave(
+      height * 0.68,
+      height * 0.08,
+      1.3,
+      -phase * 0.18,
       c.primary,
       0.16
     );
 
-    // Aurora curtains
-    for (let i = 0; i < 7; i++) {
-      const points = [];
+    filledWave(
+      height * 0.80,
+      height * 0.055,
+      1.5,
+      phase * 0.15,
+      c.secondary,
+      0.13
+    );
 
-      for (let j = 0; j <= 64; j++) {
-        const t = j / 64;
-        const x = t * width;
+    // Tree silhouette helper
+    function tree(x, ground, scale, color) {
+      ctx.save();
+      ctx.translate(x, ground);
+      ctx.scale(scale, scale);
 
-        const bend =
-          Math.sin(t * TAU * 1.1 + phase + i * 0.55) *
-          height * 0.09;
+      // Trunk
+      ctx.beginPath();
+      ctx.moveTo(-5, 0);
+      ctx.lineTo(-3, -75);
+      ctx.lineTo(3, -75);
+      ctx.lineTo(6, 0);
+      ctx.closePath();
 
-        const fold =
-          Math.sin(t * TAU * 2.2 - phase * 0.55) *
-          height * 0.025;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.48;
+      ctx.fill();
 
-        const y =
-          height * (0.22 + i * 0.085) +
-          bend + fold;
+      // Branching foliage
+      for (let i = 0; i < 3; i++) {
+        const y = -48 - i * 24;
+        const spread = 28 - i * 5;
 
-        points.push([x, y]);
+        ctx.beginPath();
+        ctx.moveTo(0, y - 42);
+        ctx.bezierCurveTo(
+          -spread, y - 22,
+          -spread * 1.2, y + 8,
+          0, y + 13
+        );
+        ctx.bezierCurveTo(
+          spread * 1.2, y + 8,
+          spread, y - 22,
+          0, y - 42
+        );
+
+        ctx.fillStyle = i % 2 ? c.cyan : c.secondary;
+        ctx.globalAlpha = 0.34;
+        ctx.fill();
       }
 
-      line(
-        points,
-        i % 2 ? c.cyan : c.primary,
-        0.28,
-        i === 3 ? 2.1 : 1.2
-      );
-    }
-
-    // Leaf-shaped curves
-    for (let i = 0; i < 4; i++) {
-      const x = width * (0.2 + i * 0.2);
-      const y = height * 0.52;
-      const sway = Math.sin(phase * 0.55 + i) * 12;
-
-      ctx.beginPath();
-      ctx.moveTo(x - 25, y + 35);
-
-      ctx.bezierCurveTo(
-        x - 55, y - 10 + sway,
-        x + 10, y - 55 + sway,
-        x + 35, y - 75
-      );
-
-      ctx.bezierCurveTo(
-        x + 25, y - 20,
-        x + 5, y + 20,
-        x - 25, y + 35
-      );
-
-      ctx.strokeStyle = i % 2 ? c.cyan : c.secondary;
-      ctx.globalAlpha = 0.32;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      ctx.restore();
       ctx.globalAlpha = 1;
     }
+
+    // Background trees
+    tree(width * 0.12, height * 0.78, 0.72, c.primary);
+    tree(width * 0.88, height * 0.79, 0.78, c.primary);
+
+    // Main trees
+    tree(width * (0.29 + sway * 0.006), height * 0.88, 1.05, c.secondary);
+    tree(width * (0.73 - sway * 0.006), height * 0.87, 0.95, c.primary);
+
+    // Foreground leaves
+    for (let side = 0; side < 2; side++) {
+      ctx.save();
+
+      const x = side === 0 ? width * 0.06 : width * 0.94;
+      const direction = side === 0 ? 1 : -1;
+
+      ctx.translate(x, height * 0.48);
+      ctx.scale(direction, 1);
+
+      for (let i = 0; i < 4; i++) {
+        const y = i * 29;
+        const bend = sway * 5;
+
+        ctx.beginPath();
+        ctx.moveTo(0, y + 35);
+        ctx.quadraticCurveTo(
+          48 + bend, y - 5,
+          85, y - 42
+        );
+        ctx.quadraticCurveTo(
+          42, y + 5,
+          0, y + 35
+        );
+
+        ctx.fillStyle = i % 2 ? c.cyan : c.secondary;
+        ctx.globalAlpha = 0.27;
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    ctx.globalAlpha = 1;
   }
 
   // ---------------------------------------------------
-  // LAVENDER
-  // Soft floral petals and elegant curved ribbons
+  // LAVENDER — DREAMY FLOWER GARDEN
+  // Large layered flowers, petals and stems
   // ---------------------------------------------------
 
   function drawLavender(c) {
     const cx = width * 0.5;
-    const cy = height * 0.5;
-    const radius = Math.min(width, height) * 0.24;
+    const cy = height * 0.47;
+    const base = Math.min(width, height);
 
-    softGlow(cx, cy, radius * 1.8, c.purple, 0.14);
+    softGlow(
+      cx,
+      cy,
+      base * 0.65,
+      c.purple,
+      0.15
+    );
 
-    // Floral petal outlines
-    for (let i = 0; i < 6; i++) {
-      const angle = i * TAU / 6 + phase * 0.12;
-
+    // Flower drawing helper
+    function flower(x, y, radius, petalColor, centerColor, rotation) {
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(angle);
+      ctx.translate(x, y);
+      ctx.rotate(rotation);
+
+      // Petals
+      for (let i = 0; i < 8; i++) {
+        ctx.save();
+        ctx.rotate(i * TAU / 8);
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+
+        ctx.bezierCurveTo(
+          -radius * 0.34, -radius * 0.40,
+          -radius * 0.30, -radius * 0.95,
+          0, -radius
+        );
+
+        ctx.bezierCurveTo(
+          radius * 0.30, -radius * 0.95,
+          radius * 0.34, -radius * 0.40,
+          0, 0
+        );
+
+        ctx.closePath();
+
+        ctx.fillStyle = petalColor;
+        ctx.globalAlpha = 0.28;
+        ctx.fill();
+
+        ctx.strokeStyle = petalColor;
+        ctx.globalAlpha = 0.62;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // Flower center
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.17, 0, TAU);
+      ctx.fillStyle = centerColor;
+      ctx.globalAlpha = 0.75;
+      ctx.fill();
+
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+
+    // Main flower
+    flower(
+      cx,
+      cy,
+      base * 0.19,
+      c.purple,
+      c.pink,
+      phase * 0.07
+    );
+
+    // Smaller surrounding flowers
+    flower(
+      width * 0.20,
+      height * 0.40,
+      base * 0.105,
+      c.pink,
+      c.purple,
+      -0.3
+    );
+
+    flower(
+      width * 0.80,
+      height * 0.37,
+      base * 0.12,
+      c.secondary,
+      c.pink,
+      0.25
+    );
+
+    // Stems and leaves
+    function stem(x, y, scale, lean) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
 
       ctx.beginPath();
       ctx.moveTo(0, 0);
-
-      ctx.bezierCurveTo(
-        -radius * 0.55, -radius * 0.65,
-        radius * 0.55, -radius * 1.15,
-        0, -radius * 1.65
+      ctx.quadraticCurveTo(
+        lean,
+        -45,
+        0,
+        -105
       );
 
-      ctx.bezierCurveTo(
-        -radius * 0.55, -radius * 1.15,
-        radius * 0.55, -radius * 0.65,
-        0, 0
+      ctx.strokeStyle = c.secondary;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      for (let i = 0; i < 3; i++) {
+        const leafY = -24 - i * 24;
+
+        ctx.beginPath();
+        ctx.moveTo(0, leafY);
+        ctx.quadraticCurveTo(
+          -32, leafY - 28,
+          -43, leafY - 9
+        );
+        ctx.quadraticCurveTo(
+          -20, leafY + 4,
+          0, leafY
+        );
+
+        ctx.fillStyle = c.cyan;
+        ctx.globalAlpha = 0.22;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(0, leafY);
+        ctx.quadraticCurveTo(
+          32, leafY - 28,
+          43, leafY - 9
+        );
+        ctx.quadraticCurveTo(
+          20, leafY + 4,
+          0, leafY
+        );
+
+        ctx.fillStyle = c.purple;
+        ctx.globalAlpha = 0.22;
+        ctx.fill();
+      }
+
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+
+    stem(width * 0.08, height * 0.92, 0.8, -15);
+    stem(width * 0.92, height * 0.92, 0.8, 15);
+    stem(width * 0.36, height * 0.95, 0.55, -10);
+    stem(width * 0.64, height * 0.95, 0.55, 10);
+  }
+
+  // ---------------------------------------------------
+  // SKY BLUE — OPEN SKY
+  // Sun, drifting clouds and distant mountain layers
+  // ---------------------------------------------------
+
+  function drawSky(c) {
+    const sunX = width * 0.50;
+    const sunY = height * 0.30;
+    const sunR = Math.min(width, height) * 0.12;
+
+    softGlow(
+      sunX,
+      sunY,
+      sunR * 2.7,
+      c.cyan,
+      0.18
+    );
+
+    // Sun
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunR, 0, TAU);
+    ctx.fillStyle = rgba(c.cyan, 0.22);
+    ctx.fill();
+
+    ellipse(
+      sunX,
+      sunY,
+      sunR * 1.35,
+      sunR * 1.35,
+      0,
+      c.blue,
+      0.48,
+      1.5
+    );
+
+    // Sun rays
+    for (let i = 0; i < 12; i++) {
+      const angle = i * TAU / 12;
+      const inner = sunR * 1.5;
+      const outer = sunR * 1.85;
+
+      ctx.beginPath();
+      ctx.moveTo(
+        sunX + Math.cos(angle) * inner,
+        sunY + Math.sin(angle) * inner
       );
 
-      ctx.strokeStyle = i % 2 ? c.pink : c.purple;
-      ctx.globalAlpha = 0.32;
+      ctx.lineTo(
+        sunX + Math.cos(angle) * outer,
+        sunY + Math.sin(angle) * outer
+      );
+
+      ctx.strokeStyle = c.cyan;
+      ctx.globalAlpha = 0.35;
       ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    ctx.globalAlpha = 1;
+
+    // Cloud helper
+    function cloud(x, y, scale, color, drift) {
+      ctx.save();
+      ctx.translate(x + drift, y);
+      ctx.scale(scale, scale);
+
+      ctx.beginPath();
+      ctx.moveTo(-65, 10);
+
+      ctx.bezierCurveTo(
+        -83, -8,
+        -65, -35,
+        -36, -29
+      );
+
+      ctx.bezierCurveTo(
+        -27, -66,
+        24, -65,
+        33, -29
+      );
+
+      ctx.bezierCurveTo(
+        68, -40,
+        88, -8,
+        66, 10
+      );
+
+      ctx.closePath();
+
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.20;
+      ctx.fill();
+
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.52;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
       ctx.restore();
       ctx.globalAlpha = 1;
     }
 
-    // Soft surrounding ribbons
-    for (let i = 0; i < 5; i++) {
-      wave(
-        height * (0.28 + i * 0.11),
-        height * 0.035,
-        1.25,
-        phase * 0.55 + i,
-        i % 2 ? c.pink : c.secondary,
-        0.25,
-        1.2
-      );
-    }
+    // Slow drifting clouds
+    const drift = Math.sin(phase * 0.25) * 12;
 
-    ellipse(
-      cx,
-      cy,
-      radius * 0.25,
-      radius * 0.25,
-      0,
-      c.pink,
-      0.5,
-      1.5
-    );
-  }
-
-  // ---------------------------------------------------
-  // SKY BLUE
-  // Floating cloud forms, sunlight and sky currents
-  // ---------------------------------------------------
-
-  function drawSky(c) {
-    const sunX = width * 0.5;
-    const sunY = height * 0.40;
-    const sunR = Math.min(width, height) * 0.15;
-
-    softGlow(sunX, sunY, sunR * 2.5, c.cyan, 0.18);
-
-    // Sun
-    ctx.beginPath();
-    ctx.arc(sunX, sunY, sunR, 0, TAU);
-    ctx.fillStyle = rgba(c.cyan, 0.12);
-    ctx.fill();
-
-    ellipse(
-      sunX,
-      sunY,
-      sunR * 1.3,
-      sunR * 1.3,
-      0,
+    cloud(
+      width * 0.20,
+      height * 0.26,
+      0.72,
       c.blue,
-      0.35,
-      1.4
+      drift
     );
 
-    // Floating cloud-like outlines
-    for (let i = 0; i < 3; i++) {
-      const x = width * (0.22 + i * 0.28);
-      const y = height * (0.64 + (i % 2) * 0.10);
-      const shift = Math.sin(phase * 0.35 + i) * 8;
+    cloud(
+      width * 0.78,
+      height * 0.20,
+      0.85,
+      c.cyan,
+      -drift
+    );
 
+    cloud(
+      width * 0.48,
+      height * 0.55,
+      0.55,
+      c.blue,
+      drift * 0.5
+    );
+
+    // Distant mountains
+    function mountain(points, color, alpha) {
       ctx.beginPath();
-      ctx.moveTo(x - 55 + shift, y);
+      ctx.moveTo(points[0][0], points[0][1]);
 
-      ctx.bezierCurveTo(
-        x - 65 + shift, y - 24,
-        x - 35 + shift, y - 35,
-        x - 18 + shift, y - 20
-      );
+      for (let i = 1; i < points.length; i++) {
+        ctx.lineTo(points[i][0], points[i][1]);
+      }
 
-      ctx.bezierCurveTo(
-        x - 5 + shift, y - 55,
-        x + 35 + shift, y - 48,
-        x + 38 + shift, y - 20
-      );
+      ctx.lineTo(width, height);
+      ctx.lineTo(0, height);
+      ctx.closePath();
 
-      ctx.bezierCurveTo(
-        x + 75 + shift, y - 20,
-        x + 78 + shift, y,
-        x + 55 + shift, y
-      );
-
-      ctx.strokeStyle = i % 2 ? c.cyan : c.blue;
-      ctx.globalAlpha = 0.38;
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.globalAlpha = alpha;
+      ctx.fill();
       ctx.globalAlpha = 1;
     }
 
-    // High-altitude flowing bands
-    for (let i = 0; i < 5; i++) {
-      wave(
-        height * (0.18 + i * 0.10),
-        height * 0.025,
-        1.4,
-        phase * 0.5 + i,
-        i % 2 ? c.cyan : c.blue,
-        0.23,
-        1.2
-      );
-    }
+    mountain([
+      [0, height * 0.74],
+      [width * 0.20, height * 0.54],
+      [width * 0.38, height * 0.72],
+      [width * 0.60, height * 0.53],
+      [width * 0.82, height * 0.72],
+      [width, height * 0.58]
+    ], c.cyan, 0.12);
+
+    mountain([
+      [0, height * 0.84],
+      [width * 0.25, height * 0.68],
+      [width * 0.47, height * 0.82],
+      [width * 0.70, height * 0.66],
+      [width, height * 0.82]
+    ], c.blue, 0.13);
   }
 
   // ---------------------------------------------------
-  // SUNRISE
-  // Warm sun, horizon, rays and layered sky
+  // SUNRISE — WARM HORIZON
+  // Rising sun, mountain silhouettes and reflections
   // ---------------------------------------------------
 
   function drawSunrise(c) {
     const cx = width * 0.5;
-    const cy = height * 0.47;
+    const horizon = height * 0.66;
     const sunR = Math.min(width, height) * 0.19;
+    const sunY = horizon - sunR * 0.55;
 
-    softGlow(cx, cy, sunR * 2.7, c.pink, 0.17);
+    softGlow(
+      cx,
+      sunY,
+      sunR * 2.8,
+      c.pink,
+      0.18
+    );
 
-    // Sun disc
+    // Sun
     ctx.beginPath();
-    ctx.arc(cx, cy, sunR, 0, TAU);
+    ctx.arc(cx, sunY, sunR, Math.PI, TAU);
+    ctx.lineTo(cx - sunR, sunY);
+    ctx.closePath();
 
-    ctx.fillStyle = rgba(c.pink, 0.16);
+    ctx.fillStyle = rgba(c.pink, 0.22);
     ctx.fill();
 
-    ctx.strokeStyle = rgba(c.primary, 0.55);
-    ctx.lineWidth = 1.6;
+    // Sun outline
+    ctx.beginPath();
+    ctx.arc(cx, sunY, sunR, Math.PI, TAU);
+    ctx.strokeStyle = c.primary;
+    ctx.globalAlpha = 0.7;
+    ctx.lineWidth = 2;
     ctx.stroke();
+    ctx.globalAlpha = 1;
 
-    // Sun rays
-    for (let i = 0; i < 12; i++) {
-      const angle = i * TAU / 12 + phase * 0.08;
-
-      const inner = sunR * 1.22;
-      const outer = sunR * (1.40 + (i % 2) * 0.12);
+    // Sunlight rays
+    for (let i = 0; i < 11; i++) {
+      const angle = Math.PI + i * Math.PI / 10;
+      const inner = sunR * 1.18;
+      const outer = sunR * 1.45;
 
       ctx.beginPath();
       ctx.moveTo(
         cx + Math.cos(angle) * inner,
-        cy + Math.sin(angle) * inner
+        sunY + Math.sin(angle) * inner
       );
 
       ctx.lineTo(
         cx + Math.cos(angle) * outer,
-        cy + Math.sin(angle) * outer
+        sunY + Math.sin(angle) * outer
       );
 
       ctx.strokeStyle = c.primary;
-      ctx.globalAlpha = 0.30;
+      ctx.globalAlpha = 0.35;
       ctx.lineWidth = 1.4;
       ctx.stroke();
+    }
+
+    ctx.globalAlpha = 1;
+
+    // Mountain silhouettes
+    function ridge(points, color, alpha) {
+      ctx.beginPath();
+      ctx.moveTo(points[0][0], points[0][1]);
+
+      for (let i = 1; i < points.length; i++) {
+        ctx.lineTo(points[i][0], points[i][1]);
+      }
+
+      ctx.lineTo(width, height);
+      ctx.lineTo(0, height);
+      ctx.closePath();
+
+      ctx.fillStyle = color;
+      ctx.globalAlpha = alpha;
+      ctx.fill();
       ctx.globalAlpha = 1;
     }
 
-    // Horizon layers
-    filledWave(
-      height * 0.69,
-      height * 0.035,
-      1.1,
-      phase * 0.35,
-      c.pink,
-      0.10
-    );
+    ridge([
+      [0, horizon + 12],
+      [width * 0.18, height * 0.52],
+      [width * 0.38, horizon + 4],
+      [width * 0.62, height * 0.53],
+      [width * 0.82, horizon],
+      [width, height * 0.55]
+    ], c.pink, 0.17);
 
-    filledWave(
-      height * 0.77,
-      height * 0.045,
-      1.4,
-      -phase * 0.3,
-      c.primary,
-      0.10
-    );
+    ridge([
+      [0, height * 0.78],
+      [width * 0.22, height * 0.67],
+      [width * 0.42, height * 0.77],
+      [width * 0.67, height * 0.65],
+      [width, height * 0.76]
+    ], c.primary, 0.20);
 
-    for (let i = 0; i < 4; i++) {
-      wave(
-        height * (0.68 + i * 0.075),
-        height * 0.025,
-        1.3,
-        phase * 0.4 + i,
-        i % 2 ? c.pink : c.primary,
-        0.32,
-        1.4
-      );
+    // Horizon reflection
+    for (let i = 0; i < 6; i++) {
+      const y = height * (0.76 + i * 0.035);
+      const inset = i * width * 0.035;
+
+      ctx.beginPath();
+      ctx.moveTo(cx - width * 0.18 + inset, y);
+      ctx.lineTo(cx + width * 0.18 - inset, y);
+
+      ctx.strokeStyle = i % 2 ? c.pink : c.primary;
+      ctx.globalAlpha = 0.24;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
     }
+
+    ctx.globalAlpha = 1;
   }
 
   // ---------------------------------------------------
-  // CUSTOM COLOR
-  // Adaptive abstract ribbons
+  // CUSTOM — ABSTRACT COLOR FLOW
+  // Layered geometric ribbons using the chosen palette
   // ---------------------------------------------------
 
   function drawCustom(c) {
     const cx = width * 0.5;
     const cy = height * 0.5;
-    const base = Math.min(width, height) * 0.30;
+    const base = Math.min(width, height) * 0.28;
 
-    softGlow(cx, cy, base * 1.7, c.primary, 0.14);
+    softGlow(
+      cx,
+      cy,
+      base * 1.8,
+      c.primary,
+      0.15
+    );
 
-    for (let i = 0; i < 7; i++) {
-      const points = [];
+    // Large flowing ribbon shapes
+    for (let i = 0; i < 5; i++) {
+      const offset = phase * (i % 2 ? 0.22 : -0.18) + i * 0.8;
 
-      for (let j = 0; j <= 64; j++) {
-        const angle = j / 64 * TAU;
+      ctx.beginPath();
 
-        const radius = base * (
-          0.45 + i * 0.075 +
-          Math.sin(angle * 3 + phase + i) * 0.035
-        );
-
-        points.push([
-          cx + Math.cos(angle + phase * 0.12) * radius * 1.3,
-          cy + Math.sin(angle + phase * 0.12) * radius * 0.68
-        ]);
-      }
-
-      line(
-        points,
-        i % 2 ? c.secondary : c.primary,
-        0.25,
-        1.3
+      ctx.moveTo(
+        -width * 0.1,
+        height * (0.25 + i * 0.12)
       );
+
+      ctx.bezierCurveTo(
+        width * 0.20,
+        height * (0.05 + i * 0.12) + Math.sin(offset) * 18,
+        width * 0.68,
+        height * (0.85 - i * 0.10) + Math.cos(offset) * 18,
+        width * 1.1,
+        height * (0.40 + i * 0.08)
+      );
+
+      ctx.strokeStyle = i % 2 ? c.secondary : c.primary;
+      ctx.globalAlpha = 0.27;
+      ctx.lineWidth = 3 + (i % 2);
+      ctx.stroke();
     }
 
+    ctx.globalAlpha = 1;
+
+    // Interwoven central arches
     for (let i = 0; i < 4; i++) {
-      wave(
-        height * (0.28 + i * 0.14),
-        height * 0.035,
-        1.2,
-        phase * 0.5 + i,
-        i % 2 ? c.secondary : c.primary,
-        0.20,
-        1.1
+      const radius = base * (0.45 + i * 0.17);
+
+      ctx.beginPath();
+      ctx.ellipse(
+        cx,
+        cy,
+        radius * 1.4,
+        radius * 0.62,
+        phase * 0.08 + i * 0.18,
+        0,
+        TAU
       );
+
+      ctx.strokeStyle = i % 2 ? c.secondary : c.primary;
+      ctx.globalAlpha = 0.28;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
     }
+
+    ctx.globalAlpha = 1;
   }
+
 
   // ---------------------------------------------------
   // MAIN DRAW

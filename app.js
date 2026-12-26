@@ -1405,6 +1405,7 @@ if ($("clearAlarm")) {
 /* BUDDY ORIGINAL THEME-ADAPTIVE NEURAL VISUALIZATION */
 
 
+
 function neural() {
   const c = $("neural");
   if (!c) return;
@@ -1422,12 +1423,20 @@ function neural() {
   const FRAME_TIME = 1000 / FPS;
   const MAX_DPR = 1.25;
 
+  // Dense layers of flowing contour lines
   const layers = [
-    { count: 15, scale: 0.82, speed: 0.55, alpha: 0.17, width: 0.8 },
-    { count: 19, scale: 0.66, speed: 0.38, alpha: 0.22, width: 0.9 },
-    { count: 23, scale: 0.49, speed: 0.28, alpha: 0.25, width: 1.0 },
-    { count: 17, scale: 0.34, speed: 0.20, alpha: 0.32, width: 1.15 }
+    { count: 32, scale: 0.94, speed: 0.38, alpha: 0.12, width: 0.65 },
+    { count: 36, scale: 0.76, speed: 0.30, alpha: 0.16, width: 0.75 },
+    { count: 34, scale: 0.58, speed: 0.23, alpha: 0.20, width: 0.85 },
+    { count: 26, scale: 0.39, speed: 0.17, alpha: 0.24, width: 1.0 },
+    { count: 16, scale: 0.23, speed: 0.12, alpha: 0.30, width: 1.1 }
   ];
+
+  function getAccent() {
+    return getComputedStyle(document.documentElement)
+      .getPropertyValue("--purple")
+      .trim() || "#b55bff";
+  }
 
   function resize() {
     const rect = c.getBoundingClientRect();
@@ -1445,24 +1454,39 @@ function neural() {
     x.setTransform(d, 0, 0, d, 0, 0);
   }
 
-  function drawContour(layer, index, phase) {
+  function drawContour(layer, index, phase, accent) {
     const cx = w * 0.5;
     const cy = h * 0.51;
 
-    const base = Math.min(w, h) * layer.scale * 0.47;
-    const points = 150;
+    const base = Math.min(w, h) * layer.scale * 0.48;
+    const points = 130;
 
     x.beginPath();
 
     for (let j = 0; j <= points; j++) {
       const a = (j / points) * Math.PI * 2;
 
-      const wave1 = Math.sin(a * 3 + phase + index * 0.12) * base * 0.075;
-      const wave2 = Math.cos(a * 5 - phase * 0.8) * base * 0.045;
-      const wave3 = Math.sin(a * 7 + phase * 0.55) * base * 0.025;
-      const wave4 = Math.cos(a * 2 - phase * 0.35) * base * 0.055;
+      const wave1 =
+        Math.sin(a * 3 + phase + index * 0.12) *
+        base * 0.075;
 
-      const r = base + wave1 + wave2 + wave3 + wave4;
+      const wave2 =
+        Math.cos(a * 5 - phase * 0.8 + index * 0.04) *
+        base * 0.045;
+
+      const wave3 =
+        Math.sin(a * 7 + phase * 0.55) *
+        base * 0.025;
+
+      const wave4 =
+        Math.cos(a * 2 - phase * 0.35) *
+        base * 0.055;
+
+      const wave5 =
+        Math.sin(a * 9 + phase * 0.25 + index) *
+        base * 0.012;
+
+      const r = base + wave1 + wave2 + wave3 + wave4 + wave5;
 
       const px =
         cx +
@@ -1483,34 +1507,44 @@ function neural() {
 
     x.closePath();
 
-    x.strokeStyle = `rgba(181, 91, 255, ${layer.alpha})`;
+    x.globalAlpha = layer.alpha;
+    x.strokeStyle = accent;
     x.lineWidth = layer.width;
     x.stroke();
   }
 
-  function drawFlowLines(phase) {
-    const cx = w * 0.5;
-    const cy = h * 0.5;
+  // Additional flowing lines across the background
+  function drawFlowLines(phase, accent) {
+    const lineCount = 34;
 
-    for (let i = 0; i < 13; i++) {
-      const offset = i / 13;
+    for (let i = 0; i < lineCount; i++) {
+      const offset = i / lineCount;
 
       x.beginPath();
 
-      for (let j = 0; j <= 100; j++) {
-        const p = j / 100;
+      for (let j = 0; j <= 110; j++) {
+        const p = j / 110;
 
-        const px =
-          w * (0.08 + p * 0.84);
+        const wave1 =
+          Math.sin(p * 7 + phase * 0.5 + offset * 3) *
+          h * 0.075;
 
-        const wave =
-          Math.sin(p * 7 + phase * 0.5 + offset * 3) * h * 0.075 +
-          Math.cos(p * 12 - phase * 0.3 + offset) * h * 0.025;
+        const wave2 =
+          Math.cos(p * 12 - phase * 0.3 + offset) *
+          h * 0.025;
+
+        const wave3 =
+          Math.sin(p * 18 + phase * 0.2 + offset * 5) *
+          h * 0.012;
+
+        const px = w * (0.04 + p * 0.92);
 
         const py =
-          cy +
-          wave +
-          (offset - 0.5) * h * 0.52;
+          h * 0.5 +
+          wave1 +
+          wave2 +
+          wave3 +
+          (offset - 0.5) * h * 0.68;
 
         if (j === 0) {
           x.moveTo(px, py);
@@ -1519,7 +1553,47 @@ function neural() {
         }
       }
 
-      x.strokeStyle = `rgba(151, 77, 255, ${0.045 + offset * 0.035})`;
+      x.globalAlpha = 0.035 + offset * 0.025;
+      x.strokeStyle = accent;
+      x.lineWidth = 0.7;
+      x.stroke();
+    }
+  }
+
+  // Fine inner contours for added visual complexity
+  function drawInnerContours(phase, accent) {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const total = 22;
+
+    for (let i = 0; i < total; i++) {
+      const radius = 0.035 + i * 0.012;
+      const points = 100;
+
+      x.beginPath();
+
+      for (let j = 0; j <= points; j++) {
+        const a = j / points * Math.PI * 2;
+
+        const distortion =
+          Math.sin(a * 4 + phase * 0.3) * 0.012 +
+          Math.cos(a * 7 - phase * 0.2) * 0.006;
+
+        const r = (radius + distortion) * Math.min(w, h);
+
+        const px = cx + Math.cos(a + phase * 0.025) * r * 1.3;
+        const py = cy + Math.sin(a + phase * 0.025) * r * 0.75;
+
+        if (j === 0) {
+          x.moveTo(px, py);
+        } else {
+          x.lineTo(px, py);
+        }
+      }
+
+      x.closePath();
+      x.globalAlpha = 0.12;
+      x.strokeStyle = accent;
       x.lineWidth = 0.75;
       x.stroke();
     }
@@ -1531,28 +1605,33 @@ function neural() {
     x.clearRect(0, 0, w, h);
 
     const phase = t;
+    const accent = getAccent();
 
-    // Main flowing contour structure
+    // Main dense contour layers
     layers.forEach((layer, layerIndex) => {
       for (let i = 0; i < layer.count; i++) {
         const adjusted = {
           ...layer,
-          scale: layer.scale * (0.35 + i / layer.count * 0.65),
-          alpha: layer.alpha * (0.5 + i / layer.count * 0.5)
+          scale: layer.scale * (0.30 + i / layer.count * 0.70),
+          alpha: layer.alpha * (0.45 + i / layer.count * 0.55)
         };
 
         drawContour(
           adjusted,
-          i + layerIndex * 20,
-          phase * layer.speed + layerIndex * 1.3
+          i + layerIndex * 37,
+          phase * layer.speed + layerIndex * 1.3,
+          accent
         );
       }
     });
 
-    // Fine flowing lines around the main structure
-    drawFlowLines(phase);
+    // Additional artistic details
+    drawFlowLines(phase, accent);
+    drawInnerContours(phase, accent);
 
-    t += 0.009;
+    x.globalAlpha = 1;
+
+    t += 0.008;
   }
 
   function animate(now) {
@@ -1598,11 +1677,6 @@ function neural() {
 }
 
 neural();
-
-
-
-
-
 
 /* =====================================================
    SIMULATED AI GRAPH

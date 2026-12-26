@@ -32,3 +32,31 @@ $("refreshDevice").onclick=refreshDevice;
 $("exportCsv").onclick=()=>{let rows=["time,freeHeapKB,rssi",...telemetry.map(x=>`${x.t},${x.heap},${x.rssi}`)];let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.join("\n")],{type:"text/csv"}));a.download="buddy-telemetry.csv";a.click()};
 refreshDevice();loadWeather();renderPomo();setInterval(refreshDevice,2500);
 window.addEventListener("online",()=>{$("conn").textContent="INTERNET AVAILABLE"});window.addEventListener("offline",()=>{$("conn").textContent="OFFLINE"});
+// BUDDY: Save Firebase settings and reconnect after reopening.
+$("saveFirebase").onclick = () => {
+  const config = {
+    apiKey: $("fbKey").value.trim(),
+    databaseURL: $("fbDb").value.trim(),
+    projectId: $("fbProject").value.trim()
+  };
+
+  if (!config.apiKey || !config.databaseURL || !config.projectId) {
+    $("cloudState").textContent = "Please fill all Firebase fields.";
+    return;
+  }
+
+  localStorage.setItem("buddyFirebaseConfig", JSON.stringify(config));
+  connectFirebase();
+};
+
+// Restore saved Firebase settings when the website opens.
+const savedFirebase = JSON.parse(
+  localStorage.getItem("buddyFirebaseConfig") || "null"
+);
+
+if (savedFirebase) {
+  $("fbKey").value = savedFirebase.apiKey;
+  $("fbDb").value = savedFirebase.databaseURL;
+  $("fbProject").value = savedFirebase.projectId;
+  connectFirebase();
+}

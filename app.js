@@ -1394,16 +1394,10 @@ if ($("clearAlarm")) {
   };
 }
 
-/* =====================================================
-   THEME-RESPONSIVE NEURAL VISUALIZATION
-===================================================== */
-
-
-
 
 /* =====================================================
    BUDDY THEME-BASED VISUALIZATION
-   Hybrid style · Slow motion · Optimized rendering
+   Hybrid line art · Slow animation · Optimized
 ===================================================== */
 
 function neural() {
@@ -1428,12 +1422,11 @@ function neural() {
   const MAX_DPR = 1.25;
   const TAU = Math.PI * 2;
 
-  const clamp = (v, min, max) =>
-    Math.max(min, Math.min(max, v));
-
   function rgba(hex, alpha = 1) {
-    const clean = (hex || "#ffffff").replace("#", "");
-    const value = parseInt(clean, 16);
+    const value = parseInt(
+      String(hex || "#ffffff").replace("#", ""),
+      16
+    );
 
     const r = (value >> 16) & 255;
     const g = (value >> 8) & 255;
@@ -1446,17 +1439,12 @@ function neural() {
     const p = currentPalette || themes.cosmic;
 
     return {
-      bg: p.bg,
       primary: p.accent,
       secondary: p.accent2,
       purple: p.purple,
       blue: p.blue,
       pink: p.pink,
-      cyan: p.cyan,
-      visual1: p.visual1,
-      visual2: p.visual2,
-      muted: p.muted,
-      mode: p.mode
+      cyan: p.cyan
     };
   }
 
@@ -1482,7 +1470,7 @@ function neural() {
     ctx.clearRect(0, 0, width, height);
   }
 
-  function line(points, color, alpha = 0.5, thickness = 1.3) {
+  function line(points, color, alpha = 0.3, thickness = 1) {
     if (points.length < 2) return;
 
     ctx.beginPath();
@@ -1498,6 +1486,7 @@ function neural() {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.stroke();
+
     ctx.globalAlpha = 1;
   }
 
@@ -1513,15 +1502,15 @@ function neural() {
 
   function wave(y, amplitude, frequency, offset, color, alpha, thickness) {
     const points = [];
-    const segments = 64;
+    const segments = 56;
 
     for (let i = 0; i <= segments; i++) {
-      const x = width * i / segments;
       const t = i / segments;
+      const x = t * width;
 
       const displacement =
         Math.sin(t * TAU * frequency + offset) * amplitude +
-        Math.sin(t * TAU * frequency * 0.5 - offset * 0.6) *
+        Math.sin(t * TAU * frequency * 0.5 - offset) *
         amplitude * 0.25;
 
       points.push([x, y + displacement]);
@@ -1531,7 +1520,7 @@ function neural() {
   }
 
   function filledWave(y, amplitude, frequency, offset, color, alpha) {
-    const segments = 64;
+    const segments = 56;
 
     ctx.beginPath();
     ctx.moveTo(0, height);
@@ -1557,7 +1546,7 @@ function neural() {
     ctx.globalAlpha = 1;
   }
 
-  function softGlow(x, y, radius, color, alpha) {
+  function glow(x, y, radius, color, alpha) {
     const gradient = ctx.createRadialGradient(
       x, y, 0,
       x, y, radius
@@ -1575,19 +1564,17 @@ function neural() {
     );
   }
 
-  // ---------------------------------------------------
-  // COSMIC PURPLE
-  // Energy core, orbital rings and rotating arcs
-  // ---------------------------------------------------
+  /* ================================================
+     COSMIC PURPLE — KEEP ORIGINAL DESIGN
+  ================================================ */
 
   function drawCosmic(c) {
     const cx = width * 0.5;
     const cy = height * 0.5;
     const base = Math.min(width, height) * 0.31;
 
-    softGlow(cx, cy, base * 1.5, c.purple, 0.17);
+    glow(cx, cy, base * 1.5, c.purple, 0.17);
 
-    // Layered elliptical energy rings
     for (let i = 0; i < 9; i++) {
       const radius = base * (0.42 + i * 0.085);
       const rotation = phase * (i % 2 ? 0.45 : -0.3);
@@ -1604,7 +1591,6 @@ function neural() {
       );
     }
 
-    // Rotating incomplete orbital arcs
     for (let i = 0; i < 4; i++) {
       ctx.beginPath();
 
@@ -1613,13 +1599,10 @@ function neural() {
       const end = start + Math.PI * (0.55 + i * 0.08);
 
       ctx.ellipse(
-        cx,
-        cy,
-        radius,
-        radius * 0.48,
+        cx, cy,
+        radius, radius * 0.48,
         i * 0.35,
-        start,
-        end
+        start, end
       );
 
       ctx.strokeStyle = i % 2 ? c.cyan : c.pink;
@@ -1629,41 +1612,23 @@ function neural() {
       ctx.globalAlpha = 1;
     }
 
-    // Inner energy core
-    softGlow(cx, cy, base * 0.45, c.primary, 0.20);
+    glow(cx, cy, base * 0.45, c.primary, 0.20);
 
-    ellipse(
-      cx,
-      cy,
-      base * 0.24,
-      base * 0.24,
-      phase * 0.2,
-      c.secondary,
-      0.5,
-      1.5
-    );
+    ellipse(cx, cy, base * 0.24, base * 0.24,
+      phase * 0.2, c.secondary, 0.5, 1.5);
 
-    ellipse(
-      cx,
-      cy,
-      base * 0.14,
-      base * 0.14,
-      -phase * 0.25,
-      c.purple,
-      0.55,
-      1.5
-    );
+    ellipse(cx, cy, base * 0.14, base * 0.14,
+      -phase * 0.25, c.purple, 0.55, 1.5);
   }
 
-  // ---------------------------------------------------
-  // OCEAN BLUE
-  // Flowing currents, layered water and wave crests
-  // ---------------------------------------------------
+  /* ================================================
+     OCEAN BLUE — KEEP ORIGINAL DESIGN
+  ================================================ */
 
   function drawOcean(c) {
     const center = height * 0.48;
 
-    softGlow(
+    glow(
       width * 0.5,
       center,
       Math.min(width, height) * 0.65,
@@ -1671,7 +1636,6 @@ function neural() {
       0.13
     );
 
-    // Deep water layers
     filledWave(
       height * 0.65,
       height * 0.12,
@@ -1690,12 +1654,9 @@ function neural() {
       0.10
     );
 
-    // Main water currents
     for (let i = 0; i < 8; i++) {
-      const y = height * (0.25 + i * 0.075);
-
       wave(
-        y,
+        height * (0.25 + i * 0.075),
         height * (0.035 + i * 0.002),
         1.15 + (i % 3) * 0.35,
         phase * (i % 2 ? 0.75 : -0.55) + i * 0.7,
@@ -1705,7 +1666,6 @@ function neural() {
       );
     }
 
-    // Large flowing current arcs
     for (let i = 0; i < 3; i++) {
       const y = height * (0.38 + i * 0.14);
 
@@ -1722,663 +1682,395 @@ function neural() {
     }
   }
 
-  // ---------------------------------------------------
-  // EMERALD GREEN
-  // Aurora curtains and organic leaf-like ribbons
-  // ---------------------------------------------------
-
-  
-  // ---------------------------------------------------
-  // EMERALD GREEN — FOREST / NATURE
-  // Layered hills, trees, leaves and flowing foliage
-  // ---------------------------------------------------
+  /* ================================================
+     EMERALD — AURORA + BOTANICAL LINE ART
+  ================================================ */
 
   function drawEmerald(c) {
-    const sway = Math.sin(phase * 0.35);
+    const cx = width * 0.5;
+    const cy = height * 0.48;
 
-    softGlow(
-      width * 0.5,
-      height * 0.35,
-      Math.min(width, height) * 0.65,
-      c.primary,
-      0.14
-    );
+    glow(cx, height * 0.38, height * 0.7, c.primary, 0.14);
 
-    // Distant forest hills
-    filledWave(
-      height * 0.57,
-      height * 0.09,
-      1.1,
-      phase * 0.2,
-      c.cyan,
-      0.10
-    );
+    // Aurora curtains
+    for (let i = 0; i < 9; i++) {
+      const points = [];
 
-    filledWave(
-      height * 0.68,
-      height * 0.08,
-      1.3,
-      -phase * 0.18,
-      c.primary,
-      0.16
-    );
+      for (let j = 0; j <= 56; j++) {
+        const t = j / 56;
 
-    filledWave(
-      height * 0.80,
-      height * 0.055,
-      1.5,
-      phase * 0.15,
-      c.secondary,
-      0.13
-    );
+        const x = t * width;
 
-    // Tree silhouette helper
-    function tree(x, ground, scale, color) {
-      ctx.save();
-      ctx.translate(x, ground);
-      ctx.scale(scale, scale);
+        const bend =
+          Math.sin(t * TAU * 1.1 + phase * 0.7 + i * 0.35) *
+          height * 0.09;
 
-      // Trunk
-      ctx.beginPath();
-      ctx.moveTo(-5, 0);
-      ctx.lineTo(-3, -75);
-      ctx.lineTo(3, -75);
-      ctx.lineTo(6, 0);
-      ctx.closePath();
+        const fold =
+          Math.sin(t * TAU * 2.2 - phase * 0.4 + i * 0.2) *
+          height * 0.025;
 
-      ctx.fillStyle = color;
-      ctx.globalAlpha = 0.48;
-      ctx.fill();
-
-      // Branching foliage
-      for (let i = 0; i < 3; i++) {
-        const y = -48 - i * 24;
-        const spread = 28 - i * 5;
-
-        ctx.beginPath();
-        ctx.moveTo(0, y - 42);
-        ctx.bezierCurveTo(
-          -spread, y - 22,
-          -spread * 1.2, y + 8,
-          0, y + 13
-        );
-        ctx.bezierCurveTo(
-          spread * 1.2, y + 8,
-          spread, y - 22,
-          0, y - 42
-        );
-
-        ctx.fillStyle = i % 2 ? c.cyan : c.secondary;
-        ctx.globalAlpha = 0.34;
-        ctx.fill();
+        points.push([
+          x,
+          height * (0.18 + i * 0.075) + bend + fold
+        ]);
       }
 
-      ctx.restore();
-      ctx.globalAlpha = 1;
+      line(points, i % 2 ? c.cyan : c.primary, 0.25, 1.1);
     }
 
-    // Background trees
-    tree(width * 0.12, height * 0.78, 0.72, c.primary);
-    tree(width * 0.88, height * 0.79, 0.78, c.primary);
+    // Botanical leaf contours
+    for (let i = 0; i < 6; i++) {
+      const x = width * (0.12 + i * 0.15);
+      const y = cy + Math.sin(phase * 0.3 + i) * 10;
+      const size = Math.min(width, height) * 0.13;
 
-    // Main trees
-    tree(width * (0.29 + sway * 0.006), height * 0.88, 1.05, c.secondary);
-    tree(width * (0.73 - sway * 0.006), height * 0.87, 0.95, c.primary);
-
-    // Foreground leaves
-    for (let side = 0; side < 2; side++) {
-      ctx.save();
-
-      const x = side === 0 ? width * 0.06 : width * 0.94;
-      const direction = side === 0 ? 1 : -1;
-
-      ctx.translate(x, height * 0.48);
-      ctx.scale(direction, 1);
-
-      for (let i = 0; i < 4; i++) {
-        const y = i * 29;
-        const bend = sway * 5;
-
+      for (let k = 0; k < 3; k++) {
         ctx.beginPath();
-        ctx.moveTo(0, y + 35);
-        ctx.quadraticCurveTo(
-          48 + bend, y - 5,
-          85, y - 42
-        );
-        ctx.quadraticCurveTo(
-          42, y + 5,
-          0, y + 35
+        ctx.moveTo(x, y + size);
+
+        ctx.bezierCurveTo(
+          x - size * (0.7 + k * 0.1),
+          y + size * 0.2,
+          x - size * 0.4,
+          y - size * (0.8 + k * 0.12),
+          x + size * 0.1,
+          y - size
         );
 
-        ctx.fillStyle = i % 2 ? c.cyan : c.secondary;
-        ctx.globalAlpha = 0.27;
-        ctx.fill();
+        ctx.bezierCurveTo(
+          x + size * 0.6,
+          y - size * 0.3,
+          x + size * 0.45,
+          y + size * 0.65,
+          x,
+          y + size
+        );
+
+        ctx.strokeStyle = k % 2 ? c.cyan : c.secondary;
+        ctx.globalAlpha = 0.22;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
       }
-
-      ctx.restore();
     }
 
-    ctx.globalAlpha = 1;
+    // Fine flowing botanical contours
+    for (let i = 0; i < 12; i++) {
+      wave(
+        height * (0.22 + i * 0.045),
+        height * 0.025,
+        1.5,
+        phase * 0.3 + i * 0.25,
+        i % 2 ? c.cyan : c.primary,
+        0.15,
+        0.9
+      );
+    }
   }
 
-  // ---------------------------------------------------
-  // LAVENDER — DREAMY FLOWER GARDEN
-  // Large layered flowers, petals and stems
-  // ---------------------------------------------------
+  /* ================================================
+     LAVENDER — FLORAL CONTOUR ART
+  ================================================ */
 
   function drawLavender(c) {
     const cx = width * 0.5;
-    const cy = height * 0.47;
-    const base = Math.min(width, height);
+    const cy = height * 0.5;
+    const base = Math.min(width, height) * 0.23;
 
-    softGlow(
-      cx,
-      cy,
-      base * 0.65,
-      c.purple,
-      0.15
-    );
+    glow(cx, cy, base * 2, c.purple, 0.13);
 
-    // Flower drawing helper
-    function flower(x, y, radius, petalColor, centerColor, rotation) {
+    // Large flower petals
+    for (let i = 0; i < 8; i++) {
+      const angle = i * TAU / 8 + phase * 0.035;
+
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(rotation);
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
 
-      // Petals
-      for (let i = 0; i < 8; i++) {
-        ctx.save();
-        ctx.rotate(i * TAU / 8);
+      for (let k = 0; k < 3; k++) {
+        const scale = 1 + k * 0.12;
 
         ctx.beginPath();
         ctx.moveTo(0, 0);
 
         ctx.bezierCurveTo(
-          -radius * 0.34, -radius * 0.40,
-          -radius * 0.30, -radius * 0.95,
-          0, -radius
+          -base * 0.5 * scale,
+          -base * 0.6 * scale,
+          base * 0.5 * scale,
+          -base * 1.15 * scale,
+          0,
+          -base * 1.65 * scale
         );
 
         ctx.bezierCurveTo(
-          radius * 0.30, -radius * 0.95,
-          radius * 0.34, -radius * 0.40,
+          -base * 0.5 * scale,
+          -base * 1.15 * scale,
+          base * 0.5 * scale,
+          -base * 0.6 * scale,
           0, 0
         );
 
-        ctx.closePath();
-
-        ctx.fillStyle = petalColor;
-        ctx.globalAlpha = 0.28;
-        ctx.fill();
-
-        ctx.strokeStyle = petalColor;
-        ctx.globalAlpha = 0.62;
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = k % 2 ? c.pink : c.purple;
+        ctx.globalAlpha = 0.25;
+        ctx.lineWidth = 1;
         ctx.stroke();
-
-        ctx.restore();
       }
-
-      // Flower center
-      ctx.beginPath();
-      ctx.arc(0, 0, radius * 0.17, 0, TAU);
-      ctx.fillStyle = centerColor;
-      ctx.globalAlpha = 0.75;
-      ctx.fill();
 
       ctx.restore();
       ctx.globalAlpha = 1;
     }
 
-    // Main flower
-    flower(
-      cx,
-      cy,
-      base * 0.19,
-      c.purple,
-      c.pink,
-      phase * 0.07
-    );
+    // Concentric floral contours
+    for (let i = 0; i < 15; i++) {
+      const radius = base * (0.25 + i * 0.075);
 
-    // Smaller surrounding flowers
-    flower(
-      width * 0.20,
-      height * 0.40,
-      base * 0.105,
-      c.pink,
-      c.purple,
-      -0.3
-    );
-
-    flower(
-      width * 0.80,
-      height * 0.37,
-      base * 0.12,
-      c.secondary,
-      c.pink,
-      0.25
-    );
-
-    // Stems and leaves
-    function stem(x, y, scale, lean) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(scale, scale);
-
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(
-        lean,
-        -45,
-        0,
-        -105
+      ellipse(
+        cx, cy,
+        radius,
+        radius * 0.78,
+        phase * 0.025,
+        i % 2 ? c.pink : c.secondary,
+        0.18,
+        0.9
       );
-
-      ctx.strokeStyle = c.secondary;
-      ctx.globalAlpha = 0.55;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      for (let i = 0; i < 3; i++) {
-        const leafY = -24 - i * 24;
-
-        ctx.beginPath();
-        ctx.moveTo(0, leafY);
-        ctx.quadraticCurveTo(
-          -32, leafY - 28,
-          -43, leafY - 9
-        );
-        ctx.quadraticCurveTo(
-          -20, leafY + 4,
-          0, leafY
-        );
-
-        ctx.fillStyle = c.cyan;
-        ctx.globalAlpha = 0.22;
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.moveTo(0, leafY);
-        ctx.quadraticCurveTo(
-          32, leafY - 28,
-          43, leafY - 9
-        );
-        ctx.quadraticCurveTo(
-          20, leafY + 4,
-          0, leafY
-        );
-
-        ctx.fillStyle = c.purple;
-        ctx.globalAlpha = 0.22;
-        ctx.fill();
-      }
-
-      ctx.restore();
-      ctx.globalAlpha = 1;
     }
 
-    stem(width * 0.08, height * 0.92, 0.8, -15);
-    stem(width * 0.92, height * 0.92, 0.8, 15);
-    stem(width * 0.36, height * 0.95, 0.55, -10);
-    stem(width * 0.64, height * 0.95, 0.55, 10);
+    // Flowing fine ribbons
+    for (let i = 0; i < 12; i++) {
+      wave(
+        height * (0.18 + i * 0.055),
+        height * 0.025,
+        1.3,
+        phase * 0.3 + i * 0.35,
+        i % 2 ? c.pink : c.purple,
+        0.17,
+        1
+      );
+    }
   }
 
-  // ---------------------------------------------------
-  // SKY BLUE — OPEN SKY
-  // Sun, drifting clouds and distant mountain layers
-  // ---------------------------------------------------
+  /* ================================================
+     SKY — CLOUD CONTOURS + ATMOSPHERIC LINES
+  ================================================ */
 
   function drawSky(c) {
-    const sunX = width * 0.50;
-    const sunY = height * 0.30;
-    const sunR = Math.min(width, height) * 0.12;
+    const cx = width * 0.5;
+    const cy = height * 0.38;
+    const sunR = Math.min(width, height) * 0.13;
 
-    softGlow(
-      sunX,
-      sunY,
-      sunR * 2.7,
-      c.cyan,
-      0.18
-    );
+    glow(cx, cy, sunR * 2.5, c.cyan, 0.16);
 
     // Sun
     ctx.beginPath();
-    ctx.arc(sunX, sunY, sunR, 0, TAU);
-    ctx.fillStyle = rgba(c.cyan, 0.22);
+    ctx.arc(cx, cy, sunR, 0, TAU);
+    ctx.fillStyle = rgba(c.cyan, 0.12);
     ctx.fill();
 
-    ellipse(
-      sunX,
-      sunY,
-      sunR * 1.35,
-      sunR * 1.35,
-      0,
-      c.blue,
-      0.48,
-      1.5
-    );
-
-    // Sun rays
-    for (let i = 0; i < 12; i++) {
-      const angle = i * TAU / 12;
-      const inner = sunR * 1.5;
-      const outer = sunR * 1.85;
-
-      ctx.beginPath();
-      ctx.moveTo(
-        sunX + Math.cos(angle) * inner,
-        sunY + Math.sin(angle) * inner
+    for (let i = 0; i < 9; i++) {
+      ellipse(
+        cx, cy,
+        sunR * (1.2 + i * 0.15),
+        sunR * (1.2 + i * 0.15),
+        0,
+        i % 2 ? c.blue : c.cyan,
+        0.18,
+        0.9
       );
+    }
 
-      ctx.lineTo(
-        sunX + Math.cos(angle) * outer,
-        sunY + Math.sin(angle) * outer
-      );
+    // Cloud-shaped outlines
+    for (let i = 0; i < 5; i++) {
+      const x = width * (0.12 + i * 0.19);
+      const y = height * (0.65 + (i % 2) * 0.10);
+      const shift = Math.sin(phase * 0.25 + i) * 7;
 
-      ctx.strokeStyle = c.cyan;
-      ctx.globalAlpha = 0.35;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        ctx.moveTo(x - 55 - k * 5 + shift, y);
+
+        ctx.bezierCurveTo(
+          x - 70 + shift,
+          y - 25 - k * 5,
+          x - 35 + shift,
+          y - 45 - k * 7,
+          x - 12 + shift,
+          y - 22 - k * 4
+        );
+
+        ctx.bezierCurveTo(
+          x + shift,
+          y - 65 - k * 7,
+          x + 40 + shift,
+          y - 55 - k * 5,
+          x + 45 + shift,
+          y - 20 - k * 4
+        );
+
+        ctx.bezierCurveTo(
+          x + 75 + shift,
+          y - 18,
+          x + 78 + shift,
+          y,
+          x + 55 + shift,
+          y
+        );
+
+        ctx.strokeStyle = k % 2 ? c.cyan : c.blue;
+        ctx.globalAlpha = 0.22;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
     }
 
     ctx.globalAlpha = 1;
 
-    // Cloud helper
-    function cloud(x, y, scale, color, drift) {
-      ctx.save();
-      ctx.translate(x + drift, y);
-      ctx.scale(scale, scale);
-
-      ctx.beginPath();
-      ctx.moveTo(-65, 10);
-
-      ctx.bezierCurveTo(
-        -83, -8,
-        -65, -35,
-        -36, -29
+    // Atmospheric flowing lines
+    for (let i = 0; i < 16; i++) {
+      wave(
+        height * (0.12 + i * 0.047),
+        height * 0.023,
+        1.4,
+        phase * 0.25 + i * 0.3,
+        i % 2 ? c.cyan : c.blue,
+        0.17,
+        1
       );
-
-      ctx.bezierCurveTo(
-        -27, -66,
-        24, -65,
-        33, -29
-      );
-
-      ctx.bezierCurveTo(
-        68, -40,
-        88, -8,
-        66, 10
-      );
-
-      ctx.closePath();
-
-      ctx.fillStyle = color;
-      ctx.globalAlpha = 0.20;
-      ctx.fill();
-
-      ctx.strokeStyle = color;
-      ctx.globalAlpha = 0.52;
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-
-      ctx.restore();
-      ctx.globalAlpha = 1;
     }
-
-    // Slow drifting clouds
-    const drift = Math.sin(phase * 0.25) * 12;
-
-    cloud(
-      width * 0.20,
-      height * 0.26,
-      0.72,
-      c.blue,
-      drift
-    );
-
-    cloud(
-      width * 0.78,
-      height * 0.20,
-      0.85,
-      c.cyan,
-      -drift
-    );
-
-    cloud(
-      width * 0.48,
-      height * 0.55,
-      0.55,
-      c.blue,
-      drift * 0.5
-    );
-
-    // Distant mountains
-    function mountain(points, color, alpha) {
-      ctx.beginPath();
-      ctx.moveTo(points[0][0], points[0][1]);
-
-      for (let i = 1; i < points.length; i++) {
-        ctx.lineTo(points[i][0], points[i][1]);
-      }
-
-      ctx.lineTo(width, height);
-      ctx.lineTo(0, height);
-      ctx.closePath();
-
-      ctx.fillStyle = color;
-      ctx.globalAlpha = alpha;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
-
-    mountain([
-      [0, height * 0.74],
-      [width * 0.20, height * 0.54],
-      [width * 0.38, height * 0.72],
-      [width * 0.60, height * 0.53],
-      [width * 0.82, height * 0.72],
-      [width, height * 0.58]
-    ], c.cyan, 0.12);
-
-    mountain([
-      [0, height * 0.84],
-      [width * 0.25, height * 0.68],
-      [width * 0.47, height * 0.82],
-      [width * 0.70, height * 0.66],
-      [width, height * 0.82]
-    ], c.blue, 0.13);
   }
 
-  // ---------------------------------------------------
-  // SUNRISE — WARM HORIZON
-  // Rising sun, mountain silhouettes and reflections
-  // ---------------------------------------------------
+  /* ================================================
+     SUNRISE — SUN + DETAILED HORIZON CONTOURS
+  ================================================ */
 
   function drawSunrise(c) {
     const cx = width * 0.5;
-    const horizon = height * 0.66;
-    const sunR = Math.min(width, height) * 0.19;
-    const sunY = horizon - sunR * 0.55;
+    const cy = height * 0.43;
+    const radius = Math.min(width, height) * 0.17;
 
-    softGlow(
-      cx,
-      sunY,
-      sunR * 2.8,
-      c.pink,
-      0.18
-    );
+    glow(cx, cy, radius * 2.5, c.pink, 0.16);
 
-    // Sun
+    // Sun and concentric outlines
+    for (let i = 0; i < 12; i++) {
+      const r = radius * (0.65 + i * 0.14);
+
+      ellipse(
+        cx, cy,
+        r, r,
+        0,
+        i % 2 ? c.pink : c.primary,
+        0.20,
+        1
+      );
+    }
+
     ctx.beginPath();
-    ctx.arc(cx, sunY, sunR, Math.PI, TAU);
-    ctx.lineTo(cx - sunR, sunY);
-    ctx.closePath();
-
-    ctx.fillStyle = rgba(c.pink, 0.22);
+    ctx.arc(cx, cy, radius, 0, TAU);
+    ctx.fillStyle = rgba(c.pink, 0.13);
     ctx.fill();
 
-    // Sun outline
-    ctx.beginPath();
-    ctx.arc(cx, sunY, sunR, Math.PI, TAU);
-    ctx.strokeStyle = c.primary;
-    ctx.globalAlpha = 0.7;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
+    // Sun rays
+    for (let i = 0; i < 24; i++) {
+      const angle = i * TAU / 24 + phase * 0.025;
 
-    // Sunlight rays
-    for (let i = 0; i < 11; i++) {
-      const angle = Math.PI + i * Math.PI / 10;
-      const inner = sunR * 1.18;
-      const outer = sunR * 1.45;
+      const inner = radius * 1.18;
+      const outer = radius * (1.35 + (i % 3) * 0.12);
 
       ctx.beginPath();
+
       ctx.moveTo(
         cx + Math.cos(angle) * inner,
-        sunY + Math.sin(angle) * inner
+        cy + Math.sin(angle) * inner
       );
 
       ctx.lineTo(
         cx + Math.cos(angle) * outer,
-        sunY + Math.sin(angle) * outer
+        cy + Math.sin(angle) * outer
       );
 
       ctx.strokeStyle = c.primary;
-      ctx.globalAlpha = 0.35;
-      ctx.lineWidth = 1.4;
+      ctx.globalAlpha = 0.28;
+      ctx.lineWidth = 1;
       ctx.stroke();
     }
 
     ctx.globalAlpha = 1;
 
-    // Mountain silhouettes
-    function ridge(points, color, alpha) {
-      ctx.beginPath();
-      ctx.moveTo(points[0][0], points[0][1]);
+    // Layered horizon
+    filledWave(
+      height * 0.68,
+      height * 0.035,
+      1.1,
+      phase * 0.25,
+      c.pink,
+      0.09
+    );
 
-      for (let i = 1; i < points.length; i++) {
-        ctx.lineTo(points[i][0], points[i][1]);
-      }
+    filledWave(
+      height * 0.78,
+      height * 0.045,
+      1.4,
+      -phase * 0.2,
+      c.primary,
+      0.09
+    );
 
-      ctx.lineTo(width, height);
-      ctx.lineTo(0, height);
-      ctx.closePath();
-
-      ctx.fillStyle = color;
-      ctx.globalAlpha = alpha;
-      ctx.fill();
-      ctx.globalAlpha = 1;
+    // Detailed horizon contour lines
+    for (let i = 0; i < 19; i++) {
+      wave(
+        height * (0.58 + i * 0.023),
+        height * 0.022,
+        1.2 + (i % 3) * 0.2,
+        phase * 0.22 + i * 0.25,
+        i % 2 ? c.pink : c.primary,
+        0.20,
+        1
+      );
     }
-
-    ridge([
-      [0, horizon + 12],
-      [width * 0.18, height * 0.52],
-      [width * 0.38, horizon + 4],
-      [width * 0.62, height * 0.53],
-      [width * 0.82, horizon],
-      [width, height * 0.55]
-    ], c.pink, 0.17);
-
-    ridge([
-      [0, height * 0.78],
-      [width * 0.22, height * 0.67],
-      [width * 0.42, height * 0.77],
-      [width * 0.67, height * 0.65],
-      [width, height * 0.76]
-    ], c.primary, 0.20);
-
-    // Horizon reflection
-    for (let i = 0; i < 6; i++) {
-      const y = height * (0.76 + i * 0.035);
-      const inset = i * width * 0.035;
-
-      ctx.beginPath();
-      ctx.moveTo(cx - width * 0.18 + inset, y);
-      ctx.lineTo(cx + width * 0.18 - inset, y);
-
-      ctx.strokeStyle = i % 2 ? c.pink : c.primary;
-      ctx.globalAlpha = 0.24;
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-    }
-
-    ctx.globalAlpha = 1;
   }
 
-  // ---------------------------------------------------
-  // CUSTOM — ABSTRACT COLOR FLOW
-  // Layered geometric ribbons using the chosen palette
-  // ---------------------------------------------------
+  /* ================================================
+     CUSTOM — ABSTRACT CONTOUR ART
+  ================================================ */
 
   function drawCustom(c) {
     const cx = width * 0.5;
     const cy = height * 0.5;
     const base = Math.min(width, height) * 0.28;
 
-    softGlow(
-      cx,
-      cy,
-      base * 1.8,
-      c.primary,
-      0.15
-    );
+    glow(cx, cy, base * 1.7, c.primary, 0.13);
 
-    // Large flowing ribbon shapes
-    for (let i = 0; i < 5; i++) {
-      const offset = phase * (i % 2 ? 0.22 : -0.18) + i * 0.8;
+    // Nested elliptical shapes
+    for (let i = 0; i < 16; i++) {
+      const radius = base * (0.35 + i * 0.075);
 
-      ctx.beginPath();
-
-      ctx.moveTo(
-        -width * 0.1,
-        height * (0.25 + i * 0.12)
+      ellipse(
+        cx, cy,
+        radius * 1.35,
+        radius * 0.75,
+        phase * 0.02 * (i % 2 ? 1 : -1),
+        i % 2 ? c.secondary : c.primary,
+        0.18,
+        1
       );
-
-      ctx.bezierCurveTo(
-        width * 0.20,
-        height * (0.05 + i * 0.12) + Math.sin(offset) * 18,
-        width * 0.68,
-        height * (0.85 - i * 0.10) + Math.cos(offset) * 18,
-        width * 1.1,
-        height * (0.40 + i * 0.08)
-      );
-
-      ctx.strokeStyle = i % 2 ? c.secondary : c.primary;
-      ctx.globalAlpha = 0.27;
-      ctx.lineWidth = 3 + (i % 2);
-      ctx.stroke();
     }
 
-    ctx.globalAlpha = 1;
-
-    // Interwoven central arches
-    for (let i = 0; i < 4; i++) {
-      const radius = base * (0.45 + i * 0.17);
-
-      ctx.beginPath();
-      ctx.ellipse(
-        cx,
-        cy,
-        radius * 1.4,
-        radius * 0.62,
-        phase * 0.08 + i * 0.18,
-        0,
-        TAU
+    // Flowing contour ribbons
+    for (let i = 0; i < 18; i++) {
+      wave(
+        height * (0.10 + i * 0.045),
+        height * 0.035,
+        1.25 + (i % 3) * 0.2,
+        phase * 0.25 + i * 0.25,
+        i % 2 ? c.secondary : c.primary,
+        0.18,
+        1
       );
-
-      ctx.strokeStyle = i % 2 ? c.secondary : c.primary;
-      ctx.globalAlpha = 0.28;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
     }
-
-    ctx.globalAlpha = 1;
   }
 
-
-  // ---------------------------------------------------
-  // MAIN DRAW
-  // ---------------------------------------------------
+  /* ================================================
+     MAIN DRAW
+  ================================================ */
 
   function draw() {
     if (!width || !height) return;
@@ -2387,7 +2079,6 @@ function neural() {
 
     const c = colors();
 
-    // Use the actual theme ID, not the display name.
     switch (activeTheme) {
       case "cosmic":
         drawCosmic(c);
@@ -2420,9 +2111,9 @@ function neural() {
     }
   }
 
-  // ---------------------------------------------------
-  // LOW-LOAD ANIMATION LOOP
-  // ---------------------------------------------------
+  /* ================================================
+     SLOW ANIMATION LOOP
+  ================================================ */
 
   function animate(timestamp) {
     animationFrame = null;
@@ -2436,7 +2127,6 @@ function neural() {
 
       lastFrame = timestamp;
 
-      // Slow movement
       phase += delta * 0.00012;
 
       draw();
@@ -2481,6 +2171,7 @@ function neural() {
 }
 
 neural();
+
 
 
 

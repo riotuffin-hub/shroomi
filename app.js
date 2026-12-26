@@ -1404,186 +1404,178 @@ if ($("clearAlarm")) {
 
 /* BUDDY ORIGINAL THEME-ADAPTIVE NEURAL VISUALIZATION */
 
-function neural(){
+
+function neural() {
   const c = $("neural");
-  if(!c) return;
+  if (!c) return;
 
   const x = c.getContext("2d");
+  if (!x) return;
 
   let w = 0;
   let h = 0;
   let t = 0;
   let animationId = null;
+  let lastFrame = 0;
 
   const FPS = 24;
   const FRAME_TIME = 1000 / FPS;
-  let lastFrame = 0;
+  const MAX_DPR = 1.25;
 
-  let primary = "#b45cff";
-  let secondary = "#7d55ff";
-  let glow = "#b45cff";
+  const layers = [
+    { count: 15, scale: 0.82, speed: 0.55, alpha: 0.17, width: 0.8 },
+    { count: 19, scale: 0.66, speed: 0.38, alpha: 0.22, width: 0.9 },
+    { count: 23, scale: 0.49, speed: 0.28, alpha: 0.25, width: 1.0 },
+    { count: 17, scale: 0.34, speed: 0.20, alpha: 0.32, width: 1.15 }
+  ];
 
-  function getThemeColors(){
-    const styles = getComputedStyle(document.documentElement);
-
-    const accent = styles.getPropertyValue("--accent").trim();
-    const purple = styles.getPropertyValue("--purple").trim();
-    const cyan = styles.getPropertyValue("--cyan").trim();
-    const blue = styles.getPropertyValue("--blue").trim();
-    const pink = styles.getPropertyValue("--pink").trim();
-
-    const theme = typeof activeTheme !== "undefined"
-      ? activeTheme
-      : "cosmic";
-
-    const presets = {
-      cosmic: ["#b45cff", "#8055ff", "#d65bff"],
-      ocean: ["#568dff", "#35c9e8", "#568dff"],
-      emerald: ["#36d69a", "#16a985", "#36d69a"],
-      lavender: ["#b58cff", "#ec8acb", "#b58cff"],
-      sky: ["#48b9ed", "#70ddff", "#48b9ed"],
-      sunrise: ["#ff9b55", "#ff6388", "#ff9b55"]
-    };
-
-    if(theme === "custom"){
-      return [
-        accent || purple || "#b45cff",
-        cyan || blue || accent || "#8055ff",
-        pink || accent || "#b45cff"
-      ];
-    }
-
-    return presets[theme] || [
-      purple || "#b45cff",
-      cyan || "#8055ff",
-      pink || "#b45cff"
-    ];
-  }
-
-  function updateColors(){
-    const colors = getThemeColors();
-    primary = colors[0];
-    secondary = colors[1];
-    glow = colors[2];
-  }
-
-  function resize(){
+  function resize() {
     const rect = c.getBoundingClientRect();
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     w = rect.width;
     h = rect.height;
 
-    c.width = Math.round(w * dpr);
-    c.height = Math.round(h * dpr);
+    if (!w || !h) return;
 
-    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const d = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+
+    c.width = Math.round(w * d);
+    c.height = Math.round(h * d);
+
+    x.setTransform(d, 0, 0, d, 0, 0);
   }
 
-  function rgba(hex, alpha){
-    if(!hex || !hex.startsWith("#")) {
-      return `rgba(180,92,255,${alpha})`;
+  function drawContour(layer, index, phase) {
+    const cx = w * 0.5;
+    const cy = h * 0.51;
+
+    const base = Math.min(w, h) * layer.scale * 0.47;
+    const points = 150;
+
+    x.beginPath();
+
+    for (let j = 0; j <= points; j++) {
+      const a = (j / points) * Math.PI * 2;
+
+      const wave1 = Math.sin(a * 3 + phase + index * 0.12) * base * 0.075;
+      const wave2 = Math.cos(a * 5 - phase * 0.8) * base * 0.045;
+      const wave3 = Math.sin(a * 7 + phase * 0.55) * base * 0.025;
+      const wave4 = Math.cos(a * 2 - phase * 0.35) * base * 0.055;
+
+      const r = base + wave1 + wave2 + wave3 + wave4;
+
+      const px =
+        cx +
+        Math.cos(a + phase * 0.035) * r * 1.32 +
+        Math.sin(a * 2 + phase) * base * 0.035;
+
+      const py =
+        cy +
+        Math.sin(a + phase * 0.035) * r * 0.72 +
+        Math.cos(a * 3 - phase) * base * 0.025;
+
+      if (j === 0) {
+        x.moveTo(px, py);
+      } else {
+        x.lineTo(px, py);
+      }
     }
 
-    let value = hex.replace("#", "");
+    x.closePath();
 
-    if(value.length === 3){
-      value = value.split("").map(v => v + v).join("");
-    }
-
-    const num = parseInt(value, 16);
-
-    if(Number.isNaN(num)){
-      return `rgba(180,92,255,${alpha})`;
-    }
-
-    const r = (num >> 16) & 255;
-    const g = (num >> 8) & 255;
-    const b = num & 255;
-
-    return `rgba(${r},${g},${b},${alpha})`;
+    x.strokeStyle = `rgba(181, 91, 255, ${layer.alpha})`;
+    x.lineWidth = layer.width;
+    x.stroke();
   }
 
-  function draw(){
-    x.clearRect(0, 0, w, h);
+  function drawFlowLines(phase) {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
 
-    const scale = Math.min(w, h) * 0.0032;
-
-    const centerX = w * 0.5;
-    const centerY = h * 0.51;
-
-    for(let k = 0; k < 38; k++){
-
-      const phase = k * 0.17 + t * (k % 2 ? 1 : -0.7);
-      const base = 45 + k * 2.6;
+    for (let i = 0; i < 13; i++) {
+      const offset = i / 13;
 
       x.beginPath();
 
-      for(let j = 0; j <= 220; j++){
-
-        const a = j / 220 * Math.PI * 2;
-
-        const radius =
-          base +
-          Math.sin(a * 3 + phase) * 12 +
-          Math.cos(a * 5 - t * 2) * 7;
-
-        const r = radius * scale;
+      for (let j = 0; j <= 100; j++) {
+        const p = j / 100;
 
         const px =
-          centerX +
-          Math.cos(a + phase * 0.08) * r * 1.35;
+          w * (0.08 + p * 0.84);
+
+        const wave =
+          Math.sin(p * 7 + phase * 0.5 + offset * 3) * h * 0.075 +
+          Math.cos(p * 12 - phase * 0.3 + offset) * h * 0.025;
 
         const py =
-          centerY +
-          Math.sin(a + phase * 0.08) * r * 0.68;
+          cy +
+          wave +
+          (offset - 0.5) * h * 0.52;
 
-        if(j === 0){
+        if (j === 0) {
           x.moveTo(px, py);
         } else {
           x.lineTo(px, py);
         }
       }
 
-      const color = k % 2 === 0 ? primary : secondary;
-
-      x.strokeStyle = rgba(color, 0.18);
-      x.lineWidth = k % 7 === 0 ? 1.6 : 0.8;
-
-      x.shadowBlur = 10;
-      x.shadowColor = glow;
-
+      x.strokeStyle = `rgba(151, 77, 255, ${0.045 + offset * 0.035})`;
+      x.lineWidth = 0.75;
       x.stroke();
     }
-
-    x.shadowBlur = 0;
   }
 
-  function animate(now){
-    animationId = requestAnimationFrame(animate);
+  function draw() {
+    if (!w || !h) return;
 
-    if(document.hidden) return;
-    if(now - lastFrame < FRAME_TIME) return;
+    x.clearRect(0, 0, w, h);
 
-    lastFrame = now;
+    const phase = t;
 
-    updateColors();
+    // Main flowing contour structure
+    layers.forEach((layer, layerIndex) => {
+      for (let i = 0; i < layer.count; i++) {
+        const adjusted = {
+          ...layer,
+          scale: layer.scale * (0.35 + i / layer.count * 0.65),
+          alpha: layer.alpha * (0.5 + i / layer.count * 0.5)
+        };
+
+        drawContour(
+          adjusted,
+          i + layerIndex * 20,
+          phase * layer.speed + layerIndex * 1.3
+        );
+      }
+    });
+
+    // Fine flowing lines around the main structure
+    drawFlowLines(phase);
 
     t += 0.009;
-
-    draw();
   }
 
-  function start(){
-    if(animationId) return;
+  function animate(now) {
+    animationId = null;
 
-    lastFrame = 0;
+    if (document.hidden) return;
+
+    if (now - lastFrame >= FRAME_TIME) {
+      draw();
+      lastFrame = now;
+    }
+
     animationId = requestAnimationFrame(animate);
   }
 
-  function stop(){
-    if(animationId){
+  function start() {
+    if (!animationId && !document.hidden) {
+      animationId = requestAnimationFrame(animate);
+    }
+  }
+
+  function stop() {
+    if (animationId) {
       cancelAnimationFrame(animationId);
       animationId = null;
     }
@@ -1592,20 +1584,21 @@ function neural(){
   window.addEventListener("resize", resize);
 
   document.addEventListener("visibilitychange", () => {
-    if(document.hidden){
+    if (document.hidden) {
       stop();
     } else {
+      lastFrame = 0;
       start();
     }
   });
 
   resize();
-  updateColors();
   draw();
   start();
 }
 
 neural();
+
 
 
 

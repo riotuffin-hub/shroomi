@@ -1398,174 +1398,252 @@ if ($("clearAlarm")) {
    THEME-RESPONSIVE NEURAL VISUALIZATION
 ===================================================== */
 
+
 function neural() {
   const canvas = $("neural");
   if (!canvas) return;
 
-  const context = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d");
 
   let width = 0;
   let height = 0;
   let time = 0;
   let animationFrame = null;
+  let lastFrame = 0;
 
-  const particleCount = 42;
+  const FPS_INTERVAL = 1000 / 30;
 
-  const particles = Array.from({ length: particleCount }, () => ({
-    x: Math.random(),
-    y: Math.random(),
-    speed: 0.0004 + Math.random() * 0.001,
-    phase: Math.random() * Math.PI * 2,
-    size: 1 + Math.random() * 2
-  }));
-
-  function size() {
+  function resize() {
     const rect = canvas.getBoundingClientRect();
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.4);
 
     width = rect.width;
     height = rect.height;
 
-    canvas.width = Math.max(1, width * ratio);
-    canvas.height = Math.max(1, height * ratio);
+    canvas.width = Math.max(1, Math.round(width * ratio));
+    canvas.height = Math.max(1, Math.round(height * ratio));
 
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
 
-  window.addEventListener("resize", size);
-  size();
+  window.addEventListener("resize", resize);
+  resize();
+
+  function drawCurve(options) {
+    const {
+      centerX,
+      centerY,
+      baseRadius,
+      amplitude,
+      frequency,
+      phase,
+      stretchX,
+      stretchY,
+      color,
+      opacity,
+      lineWidth
+    } = options;
+
+    ctx.beginPath();
+
+    const segments = 64;
+
+    for (let i = 0; i <= segments; i++) {
+      const angle = (i / segments) * Math.PI * 2;
+
+      const wave =
+        Math.sin(angle * frequency + phase) * amplitude;
+
+      const radius = baseRadius + wave;
+
+      const x =
+        centerX + Math.cos(angle + phase * 0.08) *
+        radius * stretchX;
+
+      const y =
+        centerY + Math.sin(angle + phase * 0.08) *
+        radius * stretchY;
+
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+
+    ctx.closePath();
+
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = opacity;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawOcean(palette) {
+    const centerX = width / 2;
+    const centerY = height / 2;
+
+    const colors = [
+      palette.blue,
+      palette.cyan,
+      palette.purple
+    ];
+
+    for (let i = 0; i < 8; i++) {
+      ctx.beginPath();
+
+      const yBase = centerY - 65 + i * 19;
+
+      for (let x = 0; x <= width; x += 8) {
+        const wave =
+          Math.sin(x * 0.012 + time * 1.5 + i * 0.5) * 12 +
+          Math.sin(x * 0.025 - time + i) * 5;
+
+        const y = yBase + wave;
+
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+
+      ctx.strokeStyle = colors[i % colors.length];
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Soft underwater glow
+    const glow = ctx.createRadialGradient(
+      centerX, centerY, 5,
+      centerX, centerY, Math.min(width, height) * 0.48
+    );
+
+    glow.addColorStop(0, palette.visual1 + "55");
+    glow.addColorStop(1, palette.visual2 + "00");
+
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  function drawCosmic(palette) {
+    const centerX = width / 2;
+    const centerY = height / 2;
+
+    for (let i = 0; i < 9; i++) {
+      const phase = time * (i % 2 ? 0.8 : -0.6) + i * 0.6;
+
+      drawCurve({
+        centerX,
+        centerY,
+        baseRadius: 38 + i * 9,
+        amplitude: 8 + i * 0.5,
+        frequency: 3 + i % 3,
+        phase,
+        stretchX: 1.2,
+        stretchY: 0.65,
+        color: i % 2 ? palette.purple : palette.cyan,
+        opacity: palette.mode === "light" ? 0.35 : 0.24,
+        lineWidth: i % 3 === 0 ? 1.6 : 1
+      });
+    }
+  }
+
+  function drawAurora(palette) {
+    const centerX = width / 2;
+    const centerY = height / 2;
+
+    for (let i = 0; i < 8; i++) {
+      drawCurve({
+        centerX,
+        centerY,
+        baseRadius: 35 + i * 10,
+        amplitude: 12,
+        frequency: 4,
+        phase: time * 0.7 + i * 0.4,
+        stretchX: 1.1,
+        stretchY: 0.8,
+        color: i % 2 ? palette.cyan : palette.accent,
+        opacity: 0.25,
+        lineWidth: 1.4
+      });
+    }
+  }
+
+  function drawSunrise(palette) {
+    const centerX = width / 2;
+    const centerY = height / 2;
+
+    for (let i = 0; i < 8; i++) {
+      drawCurve({
+        centerX,
+        centerY: centerY + 20,
+        baseRadius: 35 + i * 10,
+        amplitude: 5,
+        frequency: 3,
+        phase: time * 0.5 + i * 0.3,
+        stretchX: 1.25,
+        stretchY: 0.5,
+        color: i % 2 ? palette.pink : palette.accent,
+        opacity: 0.3,
+        lineWidth: 1.3
+      });
+    }
+  }
 
   function draw() {
     const palette = currentPalette;
 
-    context.clearRect(0, 0, width, height);
-    time += 0.008;
+    ctx.clearRect(0, 0, width, height);
 
-    const accent = hexToRgb(palette.accent);
-    const secondary = hexToRgb(palette.accent2);
-    const primary = hexToRgb(palette.purple);
+    time += 0.018;
 
-    // Animated flowing neural rings.
-    for (let k = 0; k < 35; k++) {
-      const phase = k * 0.17 + time * (k % 2 ? 1 : -0.7);
-      const base = 45 + k * 2.6;
-
-      context.beginPath();
-
-      for (let j = 0; j <= 220; j++) {
-        const angle = j / 220 * Math.PI * 2;
-
-        const radius =
-          (base +
-            Math.sin(angle * 3 + phase) * 12 +
-            Math.cos(angle * 5 - time * 2) * 7) *
-          Math.min(width, height) * 0.0032;
-
-        const x =
-          width * 0.5 +
-          Math.cos(angle + phase * 0.08) * radius * 1.35;
-
-        const y =
-          height * 0.51 +
-          Math.sin(angle + phase * 0.08) * radius * 0.68;
-
-        if (j) context.lineTo(x, y);
-        else context.moveTo(x, y);
-      }
-
-      const mix = k % 3 === 0 ? secondary : primary;
-
-      context.strokeStyle =
-        `rgba(${mix.r},${mix.g},${mix.b},${palette.mode === "light" ? 0.28 : 0.19})`;
-
-      context.lineWidth = k % 7 === 0 ? 1.6 : 0.8;
-      context.shadowBlur = 12;
-      context.shadowColor = palette.accent;
-      context.stroke();
+    if (activeTheme === "ocean") {
+      drawOcean(palette);
+    } else if (activeTheme === "emerald") {
+      drawAurora(palette);
+    } else if (activeTheme === "sunrise") {
+      drawSunrise(palette);
+    } else {
+      drawCosmic(palette);
     }
 
-    // Move and draw particles.
-    particles.forEach(particle => {
-      particle.x += Math.cos(particle.phase + time) * particle.speed;
-      particle.y += Math.sin(particle.phase + time) * particle.speed;
-
-      if (particle.x < 0) particle.x = 1;
-      if (particle.x > 1) particle.x = 0;
-      if (particle.y < 0) particle.y = 1;
-      if (particle.y > 1) particle.y = 0;
-
-      const x = particle.x * width;
-      const y = particle.y * height;
-
-      const color = particle.size > 2 ? secondary : accent;
-
-      context.beginPath();
-      context.arc(x, y, particle.size, 0, Math.PI * 2);
-
-      context.fillStyle =
-        `rgba(${color.r},${color.g},${color.b},.85)`;
-
-      context.shadowBlur = 10;
-      context.shadowColor = palette.accent;
-      context.fill();
-    });
-
-    // Connect nearby particles.
-    for (let i = 0; i < particles.length; i++) {
-      for (let j = i + 1; j < particles.length; j++) {
-        const a = particles[i];
-        const b = particles[j];
-
-        const dx = (a.x - b.x) * width;
-        const dy = (a.y - b.y) * height;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-
-        if (distance < 95) {
-          const opacity = (1 - distance / 95) *
-            (palette.mode === "light" ? 0.32 : 0.24);
-
-          context.beginPath();
-          context.moveTo(a.x * width, a.y * height);
-          context.lineTo(b.x * width, b.y * height);
-
-          context.strokeStyle =
-            `rgba(${accent.r},${accent.g},${accent.b},${opacity})`;
-
-          context.lineWidth = 0.7;
-          context.stroke();
-        }
-      }
-    }
-
-    // Central glowing core.
-    const gradient = context.createRadialGradient(
-      width * 0.5, height * 0.5, 2,
-      width * 0.5, height * 0.5, 80
-    );
-
-    gradient.addColorStop(
-      0,
-      `rgba(${accent.r},${accent.g},${accent.b},.22)`
-    );
-
-    gradient.addColorStop(
-      1,
-      `rgba(${accent.r},${accent.g},${accent.b},0)`
-    );
-
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, width, height);
-
-    context.shadowBlur = 0;
-
-    animationFrame = requestAnimationFrame(draw);
+    animationFrame = requestAnimationFrame(loop);
   }
 
-  if (animationFrame) cancelAnimationFrame(animationFrame);
-  draw();
+  function loop(timestamp) {
+    if (document.hidden) {
+      animationFrame = null;
+      return;
+    }
+
+    if (timestamp - lastFrame >= FPS_INTERVAL) {
+      lastFrame = timestamp;
+      draw();
+    } else {
+      animationFrame = requestAnimationFrame(loop);
+    }
+  }
+
+  function start() {
+    if (animationFrame || document.hidden) return;
+    animationFrame = requestAnimationFrame(loop);
+  }
+
+  function stop() {
+    if (animationFrame) {
+      cancelAnimationFrame(animationFrame);
+      animationFrame = null;
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stop();
+    else start();
+  });
+
+  start();
 }
 
 neural();
+
 
 /* =====================================================
    SIMULATED AI GRAPH

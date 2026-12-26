@@ -52,15 +52,22 @@ async function loadWeather(q = "Daet, Camarines Norte, Philippines") {
     }
 
     $("wtemp").textContent = temperature.toFixed(1) + "°";
-   const locationName =
+  const locationName =
   p.name + ", " + (p.admin1 || p.country);
-    // Update the main dashboard location labels
+
+// Update the main dashboard location labels
 if ($("mainLocation")) {
   $("mainLocation").textContent = locationName;
 }
 
 if ($("locationName")) {
   $("locationName").textContent = locationName;
+}
+
+// Update the WEATHER label in the dashboard
+if ($("weatherLocationLabel")) {
+  $("weatherLocationLabel").textContent =
+    "WEATHER / " + p.name.toUpperCase();
 }
 
 $("wdesc").textContent = condition + " · " + locationName;

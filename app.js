@@ -161,7 +161,9 @@ async function connectFirebase(){let cfg={apiKey:$("fbKey").value.trim(),databas
 $("saveFirebase").onclick=connectFirebase;
 $("refreshDevice").onclick=refreshDevice;
 $("exportCsv").onclick=()=>{let rows=["time,freeHeapKB,rssi",...telemetry.map(x=>`${x.t},${x.heap},${x.rssi}`)];let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.join("\n")],{type:"text/csv"}));a.download="buddy-telemetry.csv";a.click()};
-refreshDevice();loadWeather();renderPomo();setInterval(refreshDevice,2500);
+refreshDevice();
+renderPomo();
+setInterval(refreshDevice,2500);
 window.addEventListener("online",()=>{$("conn").textContent="INTERNET AVAILABLE"});window.addEventListener("offline",()=>{$("conn").textContent="OFFLINE"});
 // BUDDY: Save Firebase settings and reconnect after reopening.
 $("saveFirebase").onclick = () => {
